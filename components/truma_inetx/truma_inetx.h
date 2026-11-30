@@ -253,6 +253,10 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   std::string link_params_{"-"};
   bool soft_restart_pending_{false};
   uint32_t soft_restarts_{0};
+  // Session restarts in a row without reaching a running session. The panel
+  // sometimes stops acknowledging frames on a link for good; then only a
+  // fresh link helps (seen with panel 3.5.38, 105 restarts in a row).
+  uint8_t soft_restarts_unready_{0};
   uint32_t session_since_{0};
   std::map<uint64_t, Candidate> candidates_;
   uint64_t current_addr_{0};

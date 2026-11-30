@@ -30,6 +30,9 @@ static const uint32_t KEY_RELOAD_MAX = 2;
 static const uint32_t LINK_SETUP_TIMEOUT = 30000;
 // How long to wait for the stack to write a CCCD before doing it ourselves.
 static const uint32_t CCCD_FALLBACK_MS = 3000;
+// After this many session restarts in a row without a running session, drop
+// the link and reconnect instead.
+static const uint8_t SOFT_RESTARTS_BEFORE_RECONNECT = 5;
 // Reconnect backoff after failed attempts (a successful session resets it).
 static const uint32_t BACKOFF_MS[] = {2000, 5000, 15000, 30000, 45000};
 
@@ -255,6 +258,7 @@ void TrumaInetX::setup() {
     this->pending_updates_[std::string(key) + topic + "." + param] = PendingUpdate{src, topic, param, v, millis() + 800};
   };
   this->session_.on_ready = [this]() {
+    this->soft_restarts_unready_ = 0;
     this->failures_ = 0;
     this->auth_failures_ = 0;
     this->session_was_running_ = true;
@@ -884,6 +888,7 @@ void TrumaInetX::link_up_() {
   ESP_LOGD(TAG, "Notifications on, starting session");
   this->session_since_ = millis();
   this->soft_restarts_ = 0;
+  this->soft_restarts_unready_ = 0;
   this->session_.start(millis());
 }
 
@@ -1141,6 +1146,18 @@ void TrumaInetX::soft_restart_(const char *reason) {
   }
   if (this->soft_restart_pending_)
     return;
+  if (++this->soft_restarts_unready_ > SOFT_RESTARTS_BEFORE_RECONNECT) {
+    ESP_LOGW(TAG, "Session problem (%s): the session did not start %u times in a row over this link, reconnecting",
+             reason, static_cast<unsigned>(SOFT_RESTARTS_BEFORE_RECONNECT));
+    this->soft_restarts_unready_ = 0;
+    // Deferred: we may be inside a transport/session callback right now.
+    this->soft_restart_pending_ = true;
+    this->set_timeout("soft_restart", 0, [this, reason]() {
+      this->soft_restart_pending_ = false;
+      this->drop_link_(reason);
+    });
+    return;
+  }
   this->soft_restart_pending_ = true;
   this->soft_restarts_++;
   ESP_LOGW(TAG, "Session problem (%s): restarting the session over the existing link (#%u), not disconnecting",

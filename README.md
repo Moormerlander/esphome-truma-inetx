@@ -8,7 +8,7 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: public beta 0.8.6 (November 2026) – testers wanted!**
+> **Status: public beta 0.8.7 (November 2026) – testers wanted!**
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
@@ -265,7 +265,7 @@ setups are welcome as an issue.
 [`aventa-compact-plus-2.example.yaml`](aventa-compact-plus-2.example.yaml) is a
 complete configuration for the Aventa Compact Plus 2nd gen at address `0x0801`: climate with
 heat, cool, auto, fan and dry, fan level, ambient light (on/off and brightness), mains
-connection and diagnostics. Heating through the Aventa needs v0.8.6 or newer. Contributed and
+connection and diagnostics. Heating through the Aventa needs v0.8.7 or newer. Contributed and
 tested by a user (Aventa firmware 1.10.5, panel 3.5.38) – thanks!
 
 ### Custom actions in Home Assistant

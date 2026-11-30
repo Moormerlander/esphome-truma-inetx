@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.7
+- After 5 session restarts in a row without a running session, the ESP now drops the link and
+  reconnects instead of restarting the session over the same link forever. A tester's panel
+  (software 3.5.38) stopped acknowledging frames on a link for good – 105 restarts in a row –
+  while a fresh link registered fine.
+- The example YAML loads the tag `v0.8.7`.
+
 ## 0.8.6
 - Frost protection Auto Off now acts on every HEAT with a 5 °C set point (frost mode), no matter
   who set it, also after a restart or after switching frost protection off and on. Before, the
