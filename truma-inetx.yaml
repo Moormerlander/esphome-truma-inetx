@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v0.8.7
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v0.8.8
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -69,7 +69,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v0.8.7
+  - source: github://Moormerlander/esphome-truma-inetx@v0.8.8
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -178,10 +178,12 @@ binary_sensor:
   - platform: truma_inetx
     topic: System
     param: FlameStatus
-    on_values: [1]
-    name: "${burner}"
+    # 1 = working, 2 = starting. Also on with electric-only heating (Combi E),
+    # so this is "heater running", not "flame on".
+    on_values: [1, 2]
+    name: "${heater_running}"
     device_id: truma_heizung
-    device_class: heat
+    device_class: running
   - platform: truma_inetx
     topic: LinePower
     param: Plugged
@@ -664,6 +666,8 @@ number:
     topic: AirCirculation
     param: FanLevel
     address: 0x0201
+    # Only in ventilation mode (climate "Fan only"). While heating, the heater
+    # sets the fan speed itself (Comfort/Fast).
     name: "${fan_level}"
     device_id: truma_heizung
     min_value: 0
@@ -704,6 +708,32 @@ select:
     options:
       0: "${opt_fast}"
       1: "${opt_comfort}"
+  # --- Combi E only (with 230 V heating elements) ---------------------------
+  # Energy source for heating AND hot water. The heater keeps at least one
+  # source on (Diesel/Gas off -> Electric 900 W). Tested with Combi D 4 E GEN2.
+  # For a gas Combi E replace DieselLevel by GasLevel and ${energy_diesel} by
+  # ${energy_gas} (not tested yet – feedback welcome).
+  # - platform: truma_inetx
+  #   topic: EnergySrc
+  #   param: DieselLevel
+  #   address: 0x0201
+  #   name: "${energy_diesel}"
+  #   device_id: truma_heizung
+  #   icon: mdi:fuel
+  #   options:
+  #     0: "${opt_off}"
+  #     1: "${opt_on}"
+  # - platform: truma_inetx
+  #   topic: EnergySrc
+  #   param: ElectricLevel
+  #   address: 0x0201
+  #   name: "${electric_power}"
+  #   device_id: truma_heizung
+  #   icon: mdi:flash
+  #   options:
+  #     0: "${opt_off}"
+  #     1: "900 W"
+  #     2: "1800 W"
 
 switch:
   - platform: truma_inetx

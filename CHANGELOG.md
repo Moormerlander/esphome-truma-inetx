@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.8
+- **Combi E:** new optional selects "Diesel" (or "Gas") and "Electric Power" (Off / 900 W /
+  1800 W) for `EnergySrc.DieselLevel` / `EnergySrc.ElectricLevel`, commented out in the example
+  YAML. Found and tested with a Combi D 4 E GEN2 – thanks to the tester!
+- "Burner" is now **"Heater Running"** ("Heizgerät in Betrieb"): `System.FlameStatus` is also on
+  with electric-only heating, and 2 (starting) now counts as on. Device class `running`.
+  **The entity ID changes** – update dashboards/automations and delete the old, unavailable
+  entity in Home Assistant.
+- "Fan Level" is now **"Fan Level (Ventilation)"** – it only applies in ventilation mode. The
+  entity ID changes as well.
+- The example YAML loads the tag `v0.8.8`.
+
 ## 0.8.7
 - After 5 session restarts in a row without a running session, the ESP now drops the link and
   reconnects instead of restarting the session over the same link forever. A tester's panel

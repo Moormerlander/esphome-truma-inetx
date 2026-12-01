@@ -8,7 +8,7 @@ spricht nur noch per ESPHome-API über WLAN mit dem ESP.
 
 Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 
-> **Status: öffentliche Beta 0.8.7 (November 2026) – Tester gesucht!**
+> **Status: öffentliche Beta 0.8.8 (November 2026) – Tester gesucht!**
 > Getestet an einem iNet X Pro Panel (Software 3.4.27) mit Combi 6 und Schaudt EBL, von Testern
 > auch mit Panel-Software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2. Gen. und Nordelettronica NE315 Gen2. Mit einem
@@ -266,12 +266,26 @@ LevelControl (Combi 6) getestet: Füllstand und Inhalt stimmen mit dem Panel üb
 (z. B. 96 % = 10,6 kg bei einer 11-kg-Flasche). Rückmeldungen mit anderen Ausstattungen
 gern als Issue.
 
+### Combi E: Energiequelle (Diesel/Gas, Elektro 900/1800 W)
+
+Combi-Heizungen mit 230-V-Heizstäben (E-Modelle) können aus Home Assistant zwischen Brennstoff,
+Elektro und Mix umschalten. Dazu in `truma-inetx.yaml` die beiden mit *Combi E only* markierten
+Auswahlen einkommentieren. Die Einstellung gilt für Heizung **und** Warmwasser, und die Heizung
+lässt immer mindestens eine Quelle an (Brennstoff aus → Elektro 900 W). Getestet mit einer
+Combi D 4 E GEN2; bei einer Gas-Combi E `GasLevel` statt `DieselLevel` verwenden (Rückmeldung
+willkommen).
+
+### Lüfterstufe
+
+„Lüfterstufe (Lüften)“ wirkt nur im Modus Lüften (Klima auf *Nur Lüften*). Beim Heizen regelt die
+Heizung das Gebläse selbst – dafür den Heizmodus (Komfort/Schnell) verwenden.
+
 ### Truma Aventa Compact Plus 2. Generation (Klimaanlage)
 
 [`aventa-compact-plus-2.example.yaml`](aventa-compact-plus-2.example.yaml) ist eine
 komplette Konfiguration für das Aventa Compact Plus 2. Gen. unter Adresse `0x0801`: Klima mit
 Heizen, Kühlen, Automatik, Lüften und Entfeuchten, Lüfterstufe, Ambientebeleuchtung (Ein/Aus und
-Helligkeit), Netzanschluss und Diagnose. Heizen über das Aventa braucht v0.8.7 oder neuer.
+Helligkeit), Netzanschluss und Diagnose. Heizen über das Aventa braucht v0.8.8 oder neuer.
 Beigesteuert und getestet von einem Nutzer (Aventa-Firmware 1.10.5, Panel 3.5.38) – danke!
 
 ### Eigene Aktionen in Home Assistant
