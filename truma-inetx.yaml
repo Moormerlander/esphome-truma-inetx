@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v0.8.8
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v0.9.0
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -69,7 +69,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v0.8.8
+  - source: github://Moormerlander/esphome-truma-inetx@v0.9.0
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -199,6 +199,61 @@ binary_sensor:
     device_class: problem
 
 text_sensor:
+  # Panel timers: schedule of slot 1-6, e.g. "Comfort: 07:00-07:30, Mo Di"
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer1
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 1"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer2
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 2"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer3
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 3"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer4
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 4"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer5
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 5"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer6
+    address: 0x0101
+    format: timer
+    name: "${timer_schedule} 6"
+    device_id: truma_panel
+    icon: mdi:calendar-clock
+    disabled_by_default: true
   # --- Device firmware ---
   - platform: truma_inetx
     format: firmware
@@ -345,6 +400,16 @@ climate:
     appliance_address: 0x0201
 
 sensor:
+  # Number of armed panel timers
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: TimerEnableCount
+    address: 0x0101
+    name: "${timers_active}"
+    device_id: truma_panel
+    icon: mdi:timer-cog-outline
+    accuracy_decimals: 0
+    state_class: measurement
   - platform: truma_inetx
     topic: AirHeating
     param: Temp
@@ -736,6 +801,57 @@ select:
   #     2: "1800 W"
 
 switch:
+  # Panel timers: arm/disarm the timers set up on the panel (slots 1-6).
+  # The schedule itself can only be changed on the panel. Disabled by default:
+  # enable the slots you use in Home Assistant.
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer1State
+    address: 0x0101
+    name: "${timer} 1"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer2State
+    address: 0x0101
+    name: "${timer} 2"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer3State
+    address: 0x0101
+    name: "${timer} 3"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer4State
+    address: 0x0101
+    name: "${timer} 4"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer5State
+    address: 0x0101
+    name: "${timer} 5"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
+  - platform: truma_inetx
+    topic: TimerConfig
+    param: Timer6State
+    address: 0x0101
+    name: "${timer} 6"
+    device_id: truma_panel
+    icon: mdi:timer-outline
+    disabled_by_default: true
   - platform: truma_inetx
     topic: WaterHeating
     param: Active

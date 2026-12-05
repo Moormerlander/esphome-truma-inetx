@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+- **Panel timers:** switches "Timer 1" … "Timer 6" arm/disarm the timers set up on the panel
+  (`TimerConfig.TimerNState`), text sensors "Timer Schedule 1" … "6" show each slot
+  (`format: timer`, e.g. `Comfort: 07:00-07:30, daily`), and "Active Timers" counts the armed
+  ones (`TimerEnableCount`). Switches and schedules are disabled by default – enable the slots
+  you use. The schedule itself is read-only (set on the panel). Parameters as documented by
+  rpodgorny's hass-truma-inetx.
+- No change to the component code; existing installations are not affected.
+- The example YAML loads the tag `v0.9.0`.
+
 ## 0.8.8
 - **Combi E:** new optional selects "Diesel" (or "Gas") and "Electric Power" (Off / 900 W /
   1800 W) for `EnergySrc.DieselLevel` / `EnergySrc.ElectricLevel`, commented out in the example

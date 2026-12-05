@@ -8,7 +8,7 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: public beta 0.8.8 (November 2026) – testers wanted!**
+> **Status: public beta 0.9.0 (November 2026) – testers wanted!**
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
@@ -268,6 +268,16 @@ and mix from Home Assistant. Uncomment the two selects marked *Combi E only* in
 keeps at least one source on (turning the fuel off switches electric to 900 W). Tested with a
 Combi D 4 E GEN2; for a gas Combi E use `GasLevel` instead of `DieselLevel` (feedback welcome).
 
+### Panel timers
+
+The timers you set up on the panel (slots 1–6) can be armed and disarmed from Home Assistant:
+switches **"Timer 1" … "Timer 6"**, the schedule of each slot as **"Timer Schedule 1" … "6"**
+(e.g. `Comfort: 07:00-07:30, daily`) and **"Active Timers"** (how many are armed). The
+schedule itself can only be changed on the panel. The panel always reports all six slots, so
+the switches and schedules are **disabled by default** – enable the slots you use under the
+device in Home Assistant. Thanks to rpodgorny's hass-truma-inetx for documenting these
+parameters.
+
 ### Fan level
 
 "Fan Level (Ventilation)" only applies in ventilation mode (climate set to *Fan only*). While
@@ -278,7 +288,7 @@ heating, the heater sets the fan speed itself – use the heating mode (Comfort/
 [`aventa-compact-plus-2.example.yaml`](aventa-compact-plus-2.example.yaml) is a
 complete configuration for the Aventa Compact Plus 2nd gen at address `0x0801`: climate with
 heat, cool, auto, fan and dry, fan level, ambient light (on/off and brightness), mains
-connection and diagnostics. Heating through the Aventa needs v0.8.8 or newer. Contributed and
+connection and diagnostics. Heating through the Aventa needs v0.9.0 or newer. Contributed and
 tested by a user (Aventa firmware 1.10.5, panel 3.5.38) – thanks!
 
 ### Custom actions in Home Assistant

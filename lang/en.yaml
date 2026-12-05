@@ -94,3 +94,6 @@ substitutions:
   electric_power: "Electric Power"
   opt_off: "Off"
   opt_on: "On"
+  timer: "Timer"
+  timer_schedule: "Timer Schedule"
+  timers_active: "Active Timers"
