@@ -8,12 +8,12 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: public beta 0.9.0 (December 2026) – testers wanted!**
+> **Status: 1.0.0 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
-> With a **classic ESP32** (ESP32-D0WD) the connection is stable (long-term tests of 30 hours
-> and more). The ESP32-C3 is not supported, see [Hardware](#hardware).
+> With a **classic ESP32** (ESP32-D0WD) the connection is stable (long-term tests of several
+> weeks). The ESP32-C3 is not supported, see [Hardware](#hardware).
 >
 > **Please report your experience** in the [Issues](https://github.com/Moormerlander/esphome-truma-inetx/issues):
 > panel type and software, heater/AC, ESP32 board, how long the connection holds
@@ -182,17 +182,30 @@ truma_inetx:
   language: en              # en | de: language of status, "Last Disconnect" and timer texts
   supervision_timeout: 20s  # how long the link survives without hearing the panel (2-32 s)
   time_sync: true           # set the panel clock from time_id after connecting and daily
-  startup_delay: 28s        # wait after boot before connecting (default: supervision_timeout + 8 s)
+  privacy: true             # changing Bluetooth addresses (recommended for new installations, see below)
+  startup_delay: 90s        # wait after boot before connecting (default: 90 s)
   disconnect_on_shutdown: false  # test option: disconnect cleanly before a planned restart
 ```
 
-**After a restart the ESP waits before it connects** (`startup_delay`, by default
-`supervision_timeout` + 8 s, i.e. 28 s). Until then the panel still holds the link from before
+**After a restart the ESP waits before it connects** (`startup_delay`, by default **90 s**
+since 1.0.0; before: 28 s, which was too short for several panels with software 3.5.38). Until then the panel still holds the link from before
 the restart, and a connection attempt is refused (log: `status=133` or `0x3e`) – with panel
 software 3.5.38 the panel then refused every attempt until it was without power. Confirmed by
 a tester: with the wait it reconnects after an OTA update by itself. `startup_delay: 0s` turns
 it off. `disconnect_on_shutdown: true` (ends the link cleanly before a restart) stays as a
 test option; so far it has not been needed.
+
+**`privacy: true` – recommended for new installations.** The ESP then uses changing
+(resolvable) Bluetooth addresses, like a phone. Background: after a drop, some panels
+(software 3.5.38) keep a dead "ghost" link to the ESP and show it twice in their device list.
+With a fixed address the panel then refuses the ESP until it is power-cycled. With privacy the
+ESP gets back in by itself and the ghost entry disappears later. The example YAML has
+`privacy: true` since 1.0.0.
+
+> **Upgrading an existing installation:** privacy only works with a **fresh pairing**. Either
+> keep `privacy: false` (nothing changes), or set `privacy: true`, flash, press **"Remove
+> pairing"**, delete the ESP in the panel's device list and **pair again**. If you copy the
+> new example YAML over an old installation without re-pairing, the ESP cannot connect.
 
 **Power distribution unit NE315 Gen2** (Nordelettronica, address 0x0405) also reports the
 leisure battery's state of charge (`L1Bat.SoC`, %), current (`L1Bat.Current`, 0.01 A,
@@ -288,7 +301,7 @@ heating, the heater sets the fan speed itself – use the heating mode (Comfort/
 [`aventa-compact-plus-2.example.yaml`](aventa-compact-plus-2.example.yaml) is a
 complete configuration for the Aventa Compact Plus 2nd gen at address `0x0801`: climate with
 heat, cool, auto, fan and dry, fan level, ambient light (on/off and brightness), mains
-connection and diagnostics. Heating through the Aventa needs v0.9.0 or newer. Contributed and
+connection and diagnostics. Heating through the Aventa needs v0.8.5 or newer. Contributed and
 tested by a user (Aventa firmware 1.10.5, panel 3.5.38) – thanks!
 
 ### Custom actions in Home Assistant
@@ -373,6 +386,24 @@ What the tests cover:
      that: a new board of the same type paired immediately.
 - `the panel assigned no address` right after a panel restart: normal, goes away after
   about 1–2 minutes.
+- **All entities "unavailable" now and then, but the log keeps showing panel values:** that's
+  the **WiFi/API connection to Home Assistant** dropping (log: `Home Assistant …: disconnected`),
+  not Bluetooth. Improve the WiFi signal (better than −65 dBm).
+- **WiFi quality varies a lot between ESP32 boards.** Several cheap boards are reported to
+  have poor WiFi reception (badly tuned or damaged PCB antenna, clone modules). With a weak
+  signal, use a board with an **external antenna** (ESP32-WROOM-32U plus a 2.4 GHz antenna).
+- **"CRASH DETECTED ON PREVIOUS BOOT"** at the top of the log: please report it in the Issues
+  with this block and keep the same firmware build, so the addresses can be decoded.
+
+## Known limitations
+
+- **Reconnecting after a drop:** with panel software 3.5.38 a drop can leave a dead link on the
+  panel; with a fixed address (`privacy: false`) the ESP is then refused until the panel is
+  power-cycled. `privacy: true` (see Configuration) is meant to solve this; first results are
+  good, long-term results are still being collected.
+- **Single crash report** (`Abort`) from one tester, cause still under investigation.
+- **Only the classic ESP32** is supported (not C3/S3/C6).
+- Unofficial: Truma does not support this. Use at your own risk.
 
 ---
 

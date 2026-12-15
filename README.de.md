@@ -8,11 +8,11 @@ spricht nur noch per ESPHome-API über WLAN mit dem ESP.
 
 Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 
-> **Status: öffentliche Beta 0.9.0 (Dezember 2026) – Tester gesucht!**
+> **Status: 1.0.0 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
 > Getestet an einem iNet X Pro Panel (Software 3.4.27) mit Combi 6 und Schaudt EBL, von Testern
 > auch mit Panel-Software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2. Gen. und Nordelettronica NE315 Gen2. Mit einem
-> **klassischen ESP32** (ESP32-D0WD) läuft die Verbindung stabil (Langzeittests über 30 Stunden).
+> **klassischen ESP32** (ESP32-D0WD) läuft die Verbindung stabil (Langzeittests über mehrere Wochen).
 > Der ESP32-C3 wird nicht unterstützt, siehe [Hardware](#hardware).
 >
 > **Bitte berichte deine Erfahrungen** in den [Issues](https://github.com/Moormerlander/esphome-truma-inetx/issues):
@@ -186,18 +186,32 @@ truma_inetx:
   language: de              # en | de: Sprache von Status, „Letzte Trennung“ und Zeitschaltuhren
   supervision_timeout: 20s  # so lange überlebt die Verbindung ohne Lebenszeichen vom Panel (2–32 s)
   time_sync: true           # Panel-Uhr nach dem Verbinden und täglich aus time_id stellen
-  startup_delay: 28s        # nach dem Start so lange mit dem Verbinden warten (Standard: supervision_timeout + 8 s)
+  privacy: true             # wechselnde Bluetooth-Adressen (empfohlen für neue Installationen, siehe unten)
+  startup_delay: 90s        # nach dem Start so lange mit dem Verbinden warten (Standard: 90 s)
   disconnect_on_shutdown: false  # Testschalter: vor einem geplanten Neustart sauber trennen
 ```
 
-**Nach einem Neustart wartet der ESP, bevor er sich verbindet** (`startup_delay`,
-standardmäßig `supervision_timeout` + 8 s, also 28 s). So lange hält das Panel noch die
+**Nach einem Neustart wartet der ESP, bevor er sich verbindet** (`startup_delay`, seit 1.0.0
+standardmäßig **90 s**; vorher 28 s, das war für mehrere Panels mit Software 3.5.38 zu kurz). So lange hält das Panel noch die
 Verbindung von vor dem Neustart, und ein Verbindungsversuch wird abgelehnt (Log: `status=133`
 oder `0x3e`) – mit Panel-Software 3.5.38 lehnte das Panel danach jeden Versuch ab, bis es
 stromlos war. Von einem Tester bestätigt: Mit der Wartezeit verbindet sich der ESP nach einem
 OTA-Update von selbst wieder. `startup_delay: 0s` schaltet das ab.
 `disconnect_on_shutdown: true` (trennt vor einem Neustart sauber) bleibt als Testschalter;
 gebraucht wurde er bisher nicht.
+
+**`privacy: true` – empfohlen für neue Installationen.** Der ESP nutzt dann wechselnde
+(auflösbare) Bluetooth-Adressen, wie ein Handy. Hintergrund: Nach einem Abbruch halten manche
+Panels (Software 3.5.38) eine tote „Geister“-Verbindung zum ESP fest und zeigen ihn doppelt in
+der Geräteliste. Mit fester Adresse lehnt das Panel den ESP dann ab, bis es stromlos war. Mit
+Privacy kommt der ESP von selbst wieder hinein, und der Geister-Eintrag verschwindet später.
+Die Beispiel-YAML hat seit 1.0.0 `privacy: true`.
+
+> **Bestehende Installation aktualisieren:** Privacy wirkt nur nach **neuem Koppeln**. Entweder
+> `privacy: false` lassen (dann ändert sich nichts), oder `privacy: true` setzen, flashen,
+> **„Kopplung entfernen“** drücken, den ESP in der Geräteliste des Panels löschen und **neu
+> koppeln**. Wer die neue Beispiel-YAML ohne neues Koppeln über eine alte Installation kopiert,
+> bekommt keine Verbindung.
 
 **Elektroblock NE315 Gen2** (Nordelettronica, Adresse 0x0405) meldet zusätzlich Ladezustand
 (`L1Bat.SoC`, %), Strom (`L1Bat.Current`, 0,01 A, + = Laden) und Nennkapazität
@@ -295,7 +309,7 @@ Heizung das Gebläse selbst – dafür den Heizmodus (Komfort/Schnell) verwenden
 [`aventa-compact-plus-2.example.yaml`](aventa-compact-plus-2.example.yaml) ist eine
 komplette Konfiguration für das Aventa Compact Plus 2. Gen. unter Adresse `0x0801`: Klima mit
 Heizen, Kühlen, Automatik, Lüften und Entfeuchten, Lüfterstufe, Ambientebeleuchtung (Ein/Aus und
-Helligkeit), Netzanschluss und Diagnose. Heizen über das Aventa braucht v0.9.0 oder neuer.
+Helligkeit), Netzanschluss und Diagnose. Heizen über das Aventa braucht v0.8.5 oder neuer.
 Beigesteuert und getestet von einem Nutzer (Aventa-Firmware 1.10.5, Panel 3.5.38) – danke!
 
 ### Eigene Aktionen in Home Assistant
@@ -380,6 +394,25 @@ Was die Tests abdecken:
      **ist sehr wahrscheinlich das Bluetooth des Boards defekt – anderes Board versuchen.**
      Genau das hatte ein Tester: Ein neues Board gleichen Typs koppelte sofort.
 - `the panel assigned no address` direkt nach Panel-Neustart: normal, verschwindet nach ca. 1–2 Minuten.
+- **Alle Entitäten zeitweise „nicht verfügbar“, im Log kommen aber weiter Werte vom Panel:**
+  Dann bricht die **WLAN-/API-Verbindung zu Home Assistant** ab (Log: `Home Assistant …:
+  disconnected`), nicht Bluetooth. WLAN-Signal verbessern (besser als −65 dBm).
+- **Die WLAN-Qualität von ESP32-Boards schwankt stark.** Bei mehreren billigen Boards wird
+  schlechter WLAN-Empfang berichtet (schlecht abgestimmte oder beschädigte Platinenantenne,
+  Nachbau-Module). Bei schwachem Signal ein Board mit **externer Antenne** verwenden
+  (ESP32-WROOM-32U plus 2,4-GHz-Antenne).
+- **„CRASH DETECTED ON PREVIOUS BOOT“** oben im Log: bitte mit diesem Block als Issue melden
+  und denselben Firmware-Stand behalten, damit sich die Adressen auswerten lassen.
+
+## Bekannte Einschränkungen
+
+- **Wiederverbinden nach einem Abbruch:** Mit Panel-Software 3.5.38 kann ein Abbruch eine tote
+  Verbindung im Panel hinterlassen; mit fester Adresse (`privacy: false`) wird der ESP dann
+  abgelehnt, bis das Panel stromlos war. `privacy: true` (siehe Konfiguration) soll das lösen;
+  erste Ergebnisse sind gut, Langzeitergebnisse werden noch gesammelt.
+- **Ein einzelner Absturzbericht** (`Abort`) von einem Tester, Ursache wird noch untersucht.
+- **Nur der klassische ESP32** wird unterstützt (nicht C3/S3/C6).
+- Inoffiziell: Truma unterstützt das nicht. Nutzung auf eigene Gefahr.
 
 ---
 

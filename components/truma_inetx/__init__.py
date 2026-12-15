@@ -65,7 +65,7 @@ _SCHEMA = (
             # Wait this long after boot before connecting, so the panel has
             # dropped the link from before the restart; and (test option)
             # disconnect cleanly before a planned restart.
-            # Default: supervision_timeout + 8 s (see to_code).
+            # Default: 90 s, at least supervision_timeout + 8 s (see to_code).
             cv.Optional(CONF_STARTUP_DELAY): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(max=cv.TimePeriod(seconds=300)),
@@ -170,7 +170,9 @@ async def to_code(config):
     if CONF_STARTUP_DELAY in config:
         startup_delay = int(config[CONF_STARTUP_DELAY].total_milliseconds)
     else:
-        startup_delay = int(config[CONF_SUPERVISION_TIMEOUT].total_milliseconds) + 8000
+        # 1.0.0: 90 s by default. supervision_timeout + 8 s (28 s) was not enough for
+        # several panels with software 3.5.38; 90 s worked for all testers.
+        startup_delay = max(90000, int(config[CONF_SUPERVISION_TIMEOUT].total_milliseconds) + 8000)
     cg.add(var.set_startup_delay(startup_delay))
     cg.add(var.set_disconnect_on_shutdown(config[CONF_DISCONNECT_ON_SHUTDOWN]))
     cg.add(var.set_time_sync(config[CONF_TIME_SYNC]))

@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v0.9.0
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.0
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -69,7 +69,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v0.9.0
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.0
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -88,12 +88,15 @@ truma_inetx:
   user_name: "Home Assistant"
   pairing_timeout: 120s
   language: ${language}
-  privacy: false
-  # After a restart the ESP waits supervision_timeout + 8 s before connecting,
-  # so the panel has dropped the old link (otherwise panel 3.5.x may refuse it
-  # until power-cycled). / Nach einem Neustart wartet der ESP, bis das Panel die
-  # alte Verbindung aufgegeben hat. Change / ändern:
-  # startup_delay: 40s
+  # privacy: true = the ESP uses changing (resolvable) Bluetooth addresses like a
+  # phone. Recommended for NEW installations: after a drop the panel can no longer
+  # block the ESP with a dead old link. Only takes effect with a fresh pairing –
+  # existing installations: keep "false" or remove the pairing and pair again.
+  # Empfohlen für NEUE Installationen; wirkt nur nach neuem Koppeln (siehe README).
+  privacy: true
+  # After a restart the ESP waits 90 s before connecting, so the panel has dropped
+  # the old link. / Nach einem Neustart wartet der ESP 90 s. Change / ändern:
+  # startup_delay: 90s
   # Test option, so far not needed / Testschalter, bisher nicht nötig:
   # disconnect_on_shutdown: true
 

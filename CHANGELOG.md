@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.0 – first stable release
+- **`startup_delay` now defaults to 90 s** (at least `supervision_timeout` + 8 s). 28 s was too
+  short for several panels with software 3.5.38; 90 s worked for all testers. An explicit
+  `startup_delay:` in your YAML still wins.
+- **Example YAML: `privacy: true`** (changing Bluetooth addresses). Recommended for new
+  installations: after a drop the panel can no longer block the ESP with a dead "ghost" link.
+  **Existing installations:** privacy needs a fresh pairing – keep `privacy: false`, or remove
+  the pairing and pair again (see README).
+- README: status 1.0.0, "Known limitations", WiFi troubleshooting (API drops vs. Bluetooth,
+  board quality, external antenna), crash reports.
+- Includes everything since 0.7: frost protection with Auto Off, panel timers, Combi E energy
+  source, Aventa Compact Plus 2nd gen, LevelControl gas bottles, NE315, automatic reconnect.
+- The example YAMLs load the tag `v1.0.0`.
+
 ## 0.9.0
 - **Panel timers:** switches "Timer 1" … "Timer 6" arm/disarm the timers set up on the panel
   (`TimerConfig.TimerNState`), text sensors "Timer Schedule 1" … "6" show each slot
