@@ -24,6 +24,8 @@ Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 ### Voraussetzungen
 - Ein **klassischer ESP32**, z. B. „ESP32 DevKit“ oder „ESP32-WROOM-32“. **Kein** C3, S3 oder C6 (siehe [Hardware](#hardware)).
 - Home Assistant mit dem **ESPHome-Add-on** (ESPHome Builder), ab Version 2026.11.
+- **Ab ESPHome 2026.12:** Komponente **v1.0.2 oder neuer** verwenden (siehe
+  [ESPHome 2026.12 / ESP-IDF 6](#esphome-202612--esp-idf-6)).
 - Ein USB-Kabel und für das erste Flashen Chrome oder Edge.
 
 ### 1. Aufräumen
@@ -109,6 +111,10 @@ Möglichst nah am Panel (wenige Meter, Sichtlinie) und dauerhaft mit Strom verso
 - „BLE freie Plätze“, „BLE-Modul Zustand“: Zustand des Bluetooth-Moduls im Panel
 - „Firmware-Version“: Version dieser Komponente
 - „Funkverbindung“: tatsächlich verwendetes Verbindungsintervall und Funk-Timeout
+- „Freier Speicher“, „Größter Speicherblock“: freier Arbeitsspeicher und größter freier Block
+  (seit 1.0.1). Sinken die Werte über Stunden stetig, deutet das auf ein Speicherleck hin; ein
+  sehr kleiner größter Block macht Abstürze wahrscheinlich.
+- „Grund letzter Neustart“, „Laufzeit“: warum und wann der ESP zuletzt neu gestartet ist (seit 1.0.1)
 
 ---
 
@@ -365,6 +371,31 @@ Was die Tests abdecken:
 - eine komplette Session gegen ein simuliertes Panel: fragmentierte Antworten bei MTU 23,
   Geräte ohne Ack, Schreiben mit Echo, abgelehnte Writes, Stall-Watchdog, verirrte
   Ready/Ack-Pakete
+
+---
+
+## ESPHome 2026.12 / ESP-IDF 6
+
+Seit **ESPHome 2026.12** werden ESP32-Firmwares mit **ESP-IDF 6.1** (dem Grundgerüst von
+Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
+
+- **Komponente v1.0.1 und älter lassen sich damit nicht kompilieren:**
+  `fatal error: mbedtls/aes.h: No such file or directory`. ESP-IDF 6 bringt eine neue
+  Krypto-Schicht (mbedtls 4) ohne diese Datei mit. **v1.0.2** hat ein eigenes kleines AES-128
+  (nur nötig, um wechselnde Bluetooth-Adressen bei `privacy: true` zu erkennen) und läuft mit
+  altem und neuem ESPHome. Lösung: in der YAML `@v1.0.x` auf `@v1.0.2` (oder neuer) ändern.
+- **Zuerst Home Assistant aktualisieren:** Laut ESPHome brauchen Geräte mit 2026.12 Home
+  Assistant **2026.9 oder neuer**. Mit einem älteren Home Assistant werden alle Entitäten des
+  aktualisierten Geräts entfernt und neu angelegt – Dashboards und Automationen gehen dann kaputt.
+- Wer in der YAML eine alte Framework-Version fest eingetragen hat (`esp32: framework: version: …`),
+  entfernt die Zeile oder hebt sie an.
+- Weitere Änderungen in ESP-IDF 6: Picolibc ersetzt Newlib als C-Bibliothek (soll weniger
+  Speicher und Stack brauchen), alte Treiber entfernt, Compiler-Warnungen gelten als Fehler. Die
+  Firmware ist nur wenige KB größer als vorher. Für diese Komponente keine Funktionsänderung;
+  erste Ergebnisse laufen stabil. Die Diagnose-Sensoren „Freier Speicher“ und „Größter
+  Speicherblock“ helfen beim Vergleich des Speicherverbrauchs.
+- Holt der Build nach einem Versionswechsel noch einen alten Stand oder scheitert merkwürdig:
+  im ESPHome Builder **⋮ → Clean Build Files** und neu kompilieren.
 
 ---
 

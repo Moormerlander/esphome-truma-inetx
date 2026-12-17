@@ -6,6 +6,8 @@
   header). The AES check for changing Bluetooth addresses (privacy) now uses a small
   built-in AES-128 (tested against the FIPS-197 and Bluetooth test vectors) and no
   longer needs mbedtls. Still works with older ESPHome versions.
+- README: new section "ESPHome 2026.12 / ESP-IDF 6" (Home Assistant 2026.9+ needed, Clean
+  Build Files) and descriptions of the diagnostic sensors.
 
 ## 1.0.1
 - **New diagnostic entities** in the example YAMLs (`debug` and `uptime` components):
