@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.0
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.1
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -47,6 +47,11 @@ esp32:
   framework:
     type: esp-idf
 
+# Diagnostics: free memory, reset reason, uptime (helps with crash reports).
+# Diagnose: freier Speicher, Neustartgrund, Laufzeit (hilft bei Absturzmeldungen).
+debug:
+  update_interval: 60s
+
 logger:
   level: DEBUG
 
@@ -69,7 +74,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.0
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.1
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -202,6 +207,10 @@ binary_sensor:
     device_class: problem
 
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "${reset_reason}"
+      entity_category: diagnostic
   # Panel timers: schedule of slot 1-6, e.g. "Comfort: 07:00-07:30, Mo Di"
   - platform: truma_inetx
     topic: TimerConfig
@@ -623,6 +632,17 @@ sensor:
     entity_category: diagnostic
   - platform: wifi_signal
     name: "${wifi_signal}"
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: debug
+    free:
+      name: "${heap_free}"
+      entity_category: diagnostic
+    block:
+      name: "${heap_max_block}"
+      entity_category: diagnostic
+  - platform: uptime
+    name: "${uptime}"
     update_interval: 60s
     entity_category: diagnostic
 

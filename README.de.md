@@ -402,7 +402,9 @@ Was die Tests abdecken:
   Nachbau-Module). Bei schwachem Signal ein Board mit **externer Antenne** verwenden
   (ESP32-WROOM-32U plus 2,4-GHz-Antenne).
 - **„CRASH DETECTED ON PREVIOUS BOOT“** oben im Log: bitte mit diesem Block als Issue melden
-  und denselben Firmware-Stand behalten, damit sich die Adressen auswerten lassen.
+  und denselben Firmware-Stand behalten, damit sich die Adressen auswerten lassen. Bitte auch
+  die Diagnosewerte „Freier Speicher“, „Größter Speicherblock“, „Grund letzter Neustart“ und
+  „Laufzeit“ mitschicken (seit 1.0.1 in der Beispiel-YAML).
 
 ## Bekannte Einschränkungen
 

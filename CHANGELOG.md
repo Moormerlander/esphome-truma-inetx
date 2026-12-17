@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+- **New diagnostic entities** in the example YAMLs (`debug` and `uptime` components):
+  Heap Free, Heap Max Block, Reset Reason, Uptime. They help to analyse crash reports –
+  please include them when reporting crashes. If you use your own YAML, copy the
+  `debug:` block and the four entries.
+- No change to the component code.
+
 ## 1.0.0 – first stable release
 - **`startup_delay` now defaults to 90 s** (at least `supervision_timeout` + 8 s). 28 s was too
   short for several panels with software 3.5.38; 90 s worked for all testers. An explicit

@@ -1,11 +1,11 @@
 # Truma Aventa Compact Plus 2nd generation example (appliance address 0x0801)
 # Contributed in PR #5. Tested with Aventa firmware 1.10.5, iNet X panel 3.5.38,
-# ESP32-WROOM-32 and ESPHome 2026.11.0. Needs v0.8.5 or newer (heating mode, PR #4); pinned to v1.0.0.
+# ESP32-WROOM-32 and ESPHome 2026.11.0. Needs v0.8.5 or newer (heating mode, PR #4); pinned to v1.0.1.
 # Add the five referenced truma_inetx__* secrets to secrets.yaml.
 # No fixed IP required. No frost protection.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.0
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.1
 
 esphome:
   name: truma-inetx
@@ -24,6 +24,11 @@ esp32:
   board: esp32dev          # classic ESP32 -- NOT C3/S3/C6, see README
   framework:
     type: esp-idf
+
+# Diagnostics: free memory, reset reason, uptime (helps with crash reports).
+# Diagnose: freier Speicher, Neustartgrund, Laufzeit (hilft bei Absturzmeldungen).
+debug:
+  update_interval: 60s
 
 logger:
   level: DEBUG
@@ -46,7 +51,7 @@ wifi:
 captive_portal:
 
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.0
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.1
     components: [truma_inetx]
 
 time:
@@ -125,6 +130,10 @@ binary_sensor:
     device_class: plug
 
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "${reset_reason}"
+      entity_category: diagnostic
   - platform: truma_inetx
     format: firmware
     address: 0x0101
@@ -317,6 +326,17 @@ sensor:
       - multiply: 0.1
   - platform: wifi_signal
     name: "${wifi_signal}"
+    update_interval: 60s
+    entity_category: diagnostic
+  - platform: debug
+    free:
+      name: "${heap_free}"
+      entity_category: diagnostic
+    block:
+      name: "${heap_max_block}"
+      entity_category: diagnostic
+  - platform: uptime
+    name: "${uptime}"
     update_interval: 60s
     entity_category: diagnostic
 

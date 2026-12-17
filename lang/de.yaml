@@ -97,3 +97,7 @@ substitutions:
   timer: "Timer"
   timer_schedule: "Timer-Zeitplan"
   timers_active: "Aktive Timer"
+  heap_free: "Freier Speicher"
+  heap_max_block: "Größter Speicherblock"
+  reset_reason: "Grund letzter Neustart"
+  uptime: "Laufzeit"

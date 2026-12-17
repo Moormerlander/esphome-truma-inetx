@@ -393,7 +393,9 @@ What the tests cover:
   have poor WiFi reception (badly tuned or damaged PCB antenna, clone modules). With a weak
   signal, use a board with an **external antenna** (ESP32-WROOM-32U plus a 2.4 GHz antenna).
 - **"CRASH DETECTED ON PREVIOUS BOOT"** at the top of the log: please report it in the Issues
-  with this block and keep the same firmware build, so the addresses can be decoded.
+  with this block and keep the same firmware build, so the addresses can be decoded. Please also
+  add the diagnostic values "Heap Free", "Heap Max Block", "Reset Reason" and "Uptime"
+  (since 1.0.1 in the example YAML).
 
 ## Known limitations
 
