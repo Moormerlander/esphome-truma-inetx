@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+- **Fix for ESPHome 2026.12 / ESP-IDF 6.1:** compiling failed with
+  `fatal error: mbedtls/aes.h: No such file or directory` (mbedtls 4 no longer has this
+  header). The AES check for changing Bluetooth addresses (privacy) now uses a small
+  built-in AES-128 (tested against the FIPS-197 and Bluetooth test vectors) and no
+  longer needs mbedtls. Still works with older ESPHome versions.
+
 ## 1.0.1
 - **New diagnostic entities** in the example YAMLs (`debug` and `uptime` components):
   Heap Free, Heap Max Block, Reset Reason, Uptime. They help to analyse crash reports –

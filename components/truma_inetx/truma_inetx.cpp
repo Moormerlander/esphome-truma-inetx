@@ -8,7 +8,6 @@
 #include <esp_attr.h>
 #include <esp_bt.h>
 #include <esp_idf_version.h>
-#include <mbedtls/aes.h>
 
 #include <cstdio>
 #include <cstring>
@@ -57,11 +56,7 @@ static void core_log(int level, const char *msg) {
 }
 
 static void aes128_ecb(const uint8_t key[16], const uint8_t in[16], uint8_t out[16]) {
-  mbedtls_aes_context ctx;
-  mbedtls_aes_init(&ctx);
-  mbedtls_aes_setkey_enc(&ctx, key, 128);
-  mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, in, out);
-  mbedtls_aes_free(&ctx);
+  truma_inetx_proto::aes128_encrypt(key, in, out);
 }
 
 static void addr_from_u64(uint64_t a, uint8_t out[6]) {

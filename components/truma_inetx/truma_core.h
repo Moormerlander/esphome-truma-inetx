@@ -137,6 +137,9 @@ using Aes128Fn = void (*)(const uint8_t key[16], const uint8_t in[16], uint8_t o
 // (LSB-first); both byte orders are tried, so the stack's convention does not
 // matter.
 bool rpa_matches(const uint8_t addr[6], const uint8_t irk[16], Aes128Fn aes);
+// Plain software AES-128 (encrypt one block). Only needed for the RPA check, so
+// no dependency on mbedtls (whose AES header is gone in ESP-IDF 6 / mbedtls 4).
+void aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16]);
 
 // ---------------------------------------------------------------------------
 // Transport: the panel's InitDataTransfer / Ready / DataAck handshake on top
