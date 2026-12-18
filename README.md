@@ -218,6 +218,11 @@ leisure battery's state of charge (`L1Bat.SoC`, %), current (`L1Bat.Current`, 0.
 + = charging), nominal capacity (`L1Bat.NomCapacity`, Ah) and D+ (`PowerSupply.DPlus`). The
 example YAML has these; with other units they stay "unknown".
 
+> **Battery current depends on the unit:** the NE315 Gen2 reports the current in 0.01 A, the
+> **NE364 in mA**. The example YAML uses `multiply: 0.01`. If "Leisure Battery Current" shows
+> 10 times the value on the panel (e.g. −11.7 A instead of −1.2 A), change the filter of this
+> sensor to `multiply: 0.001`.
+
 The bus behind the panel is generic. Every value is a `topic` + `param` and comes from a
 device with a bus address (panel 0x0101, heater 0x0201, power distribution unit 0x04xx,
 gas bottles 0x06xx …). Without `address:` the device that reported the value last is used.
@@ -374,7 +379,7 @@ Since **ESPHome 2026.12**, ESP32 builds use **ESP-IDF 6.1** (Espressif's framewo
   `fatal error: mbedtls/aes.h: No such file or directory`. ESP-IDF 6 ships a new crypto layer
   (mbedtls 4) without that header. **v1.0.2** brings its own small AES-128 (only needed to
   recognise changing Bluetooth addresses with `privacy: true`) and builds with both old and
-  new ESPHome. Fix: change `@v1.0.x` to `@v1.0.2` (or newer) in your YAML.
+  new ESPHome. Fix: change `@v1.0.x` to `@v1.0.3` (or newer) in your YAML.
 - **Update Home Assistant first:** according to ESPHome, devices on 2026.12 need Home
   Assistant **2026.9 or newer**. With an older Home Assistant, all entities of the updated
   device are removed and created again, which breaks dashboards and automations.

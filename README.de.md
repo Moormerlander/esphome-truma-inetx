@@ -224,6 +224,11 @@ Die Beispiel-YAML hat seit 1.0.0 `privacy: true`.
 (`L1Bat.NomCapacity`, Ah) der Aufbaubatterie sowie D+ (`PowerSupply.DPlus`). Die
 Beispiel-YAML enthält diese Werte; bei anderen Geräten bleiben sie „Unbekannt“.
 
+> **Batteriestrom hängt vom Elektroblock ab:** Der NE315 Gen2 meldet den Strom in 0,01 A, der
+> **NE364 in mA**. Die Beispiel-YAML rechnet mit `multiply: 0.01`. Zeigt „Aufbaubatterie Strom“
+> das 10-Fache des Panel-Werts (z. B. −11,7 A statt −1,2 A), beim Filter dieses Sensors
+> `multiply: 0.001` eintragen.
+
 Der Bus hinter dem Panel ist generisch. Jeder Wert ist `topic` + `param` und kommt von einem
 Gerät mit Busadresse (Panel 0x0101, Heizung 0x0201, Elektroblock 0x04xx, Gasflaschen 0x06xx …).
 Ohne `address:` wird das Gerät genommen, das den Wert zuletzt gemeldet hat. Mit
@@ -383,7 +388,7 @@ Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
   `fatal error: mbedtls/aes.h: No such file or directory`. ESP-IDF 6 bringt eine neue
   Krypto-Schicht (mbedtls 4) ohne diese Datei mit. **v1.0.2** hat ein eigenes kleines AES-128
   (nur nötig, um wechselnde Bluetooth-Adressen bei `privacy: true` zu erkennen) und läuft mit
-  altem und neuem ESPHome. Lösung: in der YAML `@v1.0.x` auf `@v1.0.2` (oder neuer) ändern.
+  altem und neuem ESPHome. Lösung: in der YAML `@v1.0.x` auf `@v1.0.3` (oder neuer) ändern.
 - **Zuerst Home Assistant aktualisieren:** Laut ESPHome brauchen Geräte mit 2026.12 Home
   Assistant **2026.9 oder neuer**. Mit einem älteren Home Assistant werden alle Entitäten des
   aktualisierten Geräts entfernt und neu angelegt – Dashboards und Automationen gehen dann kaputt.

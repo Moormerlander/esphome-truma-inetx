@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+- **Leisure battery current on the NE364:** this unit reports `L1Bat.Current` in mA, not in
+  0.01 A like the NE315 Gen2, so the sensor showed 10 times the real value. The example YAML
+  now explains the factor (`multiply: 0.01` for NE315 Gen2, `0.001` for NE364); README note
+  added. Reported by Olaf (#10).
+- No change to the component code.
+
 ## 1.0.2
 - **Fix for ESPHome 2026.12 / ESP-IDF 6.1:** compiling failed with
   `fatal error: mbedtls/aes.h: No such file or directory` (mbedtls 4 no longer has this

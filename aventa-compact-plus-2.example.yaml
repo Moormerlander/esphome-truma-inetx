@@ -1,11 +1,11 @@
 # Truma Aventa Compact Plus 2nd generation example (appliance address 0x0801)
 # Contributed in PR #5. Tested with Aventa firmware 1.10.5, iNet X panel 3.5.38,
-# ESP32-WROOM-32 and ESPHome 2026.11.0. Needs v0.8.5 or newer (heating mode, PR #4); pinned to v1.0.2.
+# ESP32-WROOM-32 and ESPHome 2026.11.0. Needs v0.8.5 or newer (heating mode, PR #4); pinned to v1.0.3.
 # Add the five referenced truma_inetx__* secrets to secrets.yaml.
 # No fixed IP required. No frost protection.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.2
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.3
 
 esphome:
   name: truma-inetx
@@ -51,7 +51,7 @@ wifi:
 captive_portal:
 
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.2
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.3
     components: [truma_inetx]
 
 time:

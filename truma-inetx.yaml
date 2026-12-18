@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.2
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.3
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -74,7 +74,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.2
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.3
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -492,6 +492,11 @@ sensor:
     device_class: current
     state_class: measurement
     accuracy_decimals: 2
+    # Unit depends on the power distribution unit / Einheit hängt vom Elektroblock ab:
+    #   NE315 Gen2: 0.01 A  -> multiply: 0.01
+    #   NE364:      mA      -> multiply: 0.001
+    # If the value is 10x too high compared with the panel, use 0.001.
+    # Ist der Wert 10-mal zu hoch (Vergleich mit dem Panel), 0.001 eintragen.
     filters:
       - multiply: 0.01   # + = charging / Laden
   - platform: truma_inetx
