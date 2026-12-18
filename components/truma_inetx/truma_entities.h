@@ -267,8 +267,10 @@ class TrumaSwitch : public switch_::Switch, public TrumaListener {
     this->off_ = off;
   }
   void on_value(uint16_t src, const truma_inetx_proto::CborValue &v) override {
+    // Anything but the off value counts as on: WaterHeating.Active is 2 when
+    // the water is up to temperature ("on and ready").
     if (v.is_number())
-      this->publish_state(v.as_int() == this->on_);
+      this->publish_state(v.as_int() != this->off_);
   }
 
  protected:

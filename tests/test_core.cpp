@@ -356,7 +356,7 @@ static void test_session_happy() {
   CHECK(sim.received.front().control == CTRL_REGISTRATION);
   CHECK(subs == 4);
   CHECK(ident == 6);              // Time, Lot, UserName, Muid, Uuid, LastMessage
-  CHECK(disc == 1 + 18);          // broadcast + seed (0x0101, 0x0201, 0x0401-8, 0x0601-8)
+  CHECK(disc == 1 + 25);          // broadcast + seed (0x0101, 0x0201-8, 0x0401-8, 0x0601-8)
   CHECK(measure == 1);            // the one tank publisher
   for (auto &f : sim.received)
     if (f.sub_type != MBP_SUBSCRIBE && f.control != CTRL_REGISTRATION)

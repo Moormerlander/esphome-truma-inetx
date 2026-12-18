@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.4
+Thanks to Bedfordcf1962 (#14) for the detailed report.
+- **Heater not at 0x0201:** after a panel swap (iNet X replacing a CP plus) the heater can sit
+  at another bus address, e.g. `0x0203`; all heater entities then stayed "unknown".
+  - The example YAML now has `heater_address` under `substitutions:` – change it in one place.
+  - The log warns ~20 s after connecting if the YAML uses 0x0201 but the heater answers
+    elsewhere, and names the right address.
+  - Parameter discovery now also asks 0x0202–0x0208 directly, so the heater's current values
+    arrive at connect even at another address (may fix values staying "unknown" until changed).
+- **Switches: anything but the off value counts as on.** `WaterHeating.Active` is `2` when the
+  water is up to temperature ("on and ready"); the hot water switch showed "off" then.
+  The binary sensors "Heating active" / "Hot water active" keep showing only `1` (heating right
+  now); `2` means ready / up to temperature.
+- README: troubleshooting entry for the heater address.
+
 ## 1.0.3
 - **Leisure battery current on the NE364:** this unit reports `L1Bat.Current` in mA, not in
   0.01 A like the NE315 Gen2, so the sensor showed 10 times the real value. The example YAML

@@ -430,6 +430,14 @@ Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
      **ist sehr wahrscheinlich das Bluetooth des Boards defekt – anderes Board versuchen.**
      Genau das hatte ein Tester: Ein neues Board gleichen Typs koppelte sofort.
 - `the panel assigned no address` direkt nach Panel-Neustart: normal, verschwindet nach ca. 1–2 Minuten.
+- **Alle Heizungs-Entitäten bleiben „unbekannt“** (Raumtemperatur, Solltemperatur, Warmwasser …),
+  Schreibbefehle an die Heizung werden nicht beantwortet: Die Heizung sitzt vermutlich nicht auf
+  Busadresse `0x0201`. Das kommt z. B. vor, wenn ein iNet-X-Panel ein älteres CP plus an einer
+  vorhandenen Heizung ersetzt hat (gesehen: `0x0203`). Seit 1.0.4 warnt das Log ca. 20 s nach dem
+  Verbinden: `The heater answers at bus address 0x0203 …`. Alternativ **„Alle Parameter ins
+  Log“** drücken und das Gerät mit `Identify.Type = 2` suchen. Dann oben in der Beispiel-YAML
+  unter `substitutions:` `heater_address: "0x0203"` eintragen (ältere YAMLs: jedes `0x0201`
+  ersetzen).
 - **Alle Entitäten zeitweise „nicht verfügbar“, im Log kommen aber weiter Werte vom Panel:**
   Dann bricht die **WLAN-/API-Verbindung zu Home Assistant** ab (Log: `Home Assistant …:
   disconnected`), nicht Bluetooth. WLAN-Signal verbessern (besser als −65 dBm).

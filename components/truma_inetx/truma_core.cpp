@@ -497,10 +497,12 @@ const std::vector<std::vector<std::string>> TOPIC_BATCHES = {
 
 // Only the panel and the heater answer a broadcast discovery; everything else
 // (electrical block, tanks, gas bottles, roof AC) must be asked directly.
-// Instances are swept because they get renumbered on re-pairing.
+// Instances are swept because they get renumbered on re-pairing. The heater is
+// swept too: after a panel swap it can sit at 0x0203 instead of 0x0201.
 std::set<uint16_t> device_seed() {
   std::set<uint16_t> s{DEV_PANEL, DEV_HEATER};
   for (uint16_t i = 1; i <= 8; i++) {
+    s.insert(0x0200 | i);
     s.insert(0x0400 | i);
     s.insert(0x0600 | i);
   }

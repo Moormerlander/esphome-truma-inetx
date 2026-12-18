@@ -421,6 +421,13 @@ Since **ESPHome 2026.12**, ESP32 builds use **ESP-IDF 6.1** (Espressif's framewo
      that: a new board of the same type paired immediately.
 - `the panel assigned no address` right after a panel restart: normal, goes away after
   about 1–2 minutes.
+- **All heater entities stay "unknown"** (room temperature, target temperature, hot water …),
+  writes to the heater are not answered: the heater may not sit at bus address `0x0201`. This
+  happens e.g. when an iNet X panel replaced an older CP plus on an existing heater (seen:
+  `0x0203`). Since 1.0.4 the log warns about 20 s after connecting: `The heater answers at bus
+  address 0x0203 …`. You can also press **"Dump All Parameters to Log"** and look for the
+  device with `Identify.Type = 2`. Then set `heater_address: "0x0203"` under `substitutions:`
+  at the top of the example YAML (older YAMLs: replace every `0x0201`).
 - **All entities "unavailable" now and then, but the log keeps showing panel values:** that's
   the **WiFi/API connection to Home Assistant** dropping (log: `Home Assistant …: disconnected`),
   not Bluetooth. Improve the WiFi signal (better than −65 dBm).

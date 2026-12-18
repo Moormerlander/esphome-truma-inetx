@@ -45,6 +45,7 @@ class TrumaListener {
   void set_instance(uint8_t instance) { this->instance_ = instance; }
   uint8_t instance() const { return this->instance_; }
   const std::string &topic() const { return this->topic_; }
+  uint16_t address() const { return this->address_; }
 
   virtual bool wants(uint16_t src, const std::string &topic, const std::string &param) const;
   virtual void on_value(uint16_t src, const truma_inetx_proto::CborValue &value) {}
@@ -135,6 +136,8 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   void unpair();
   void reconnect();
   void dump_bus();
+  // Warn if the YAML expects the heater at 0x0201 but it sits elsewhere.
+  void check_heater_address_();
   // Diagnostics: log every parameter message in full for a while.
   void log_raw(uint32_t ms = 120000);
   void request_measurements() { this->session_.request_measurements(); }

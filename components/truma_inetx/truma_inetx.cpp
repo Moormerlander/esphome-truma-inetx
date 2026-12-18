@@ -264,6 +264,7 @@ void TrumaInetX::setup() {
     for (auto *l : this->listeners_)
       l->refresh();
     this->notify_status_();
+    this->set_timeout("heater_check", 20000, [this]() { this->check_heater_address_(); });
   };
   this->session_.on_failed = [this](const char *reason) { this->soft_restart_(reason); };
   this->transport_.on_fatal = [this](const char *reason) { this->soft_restart_(reason); };
@@ -1220,6 +1221,31 @@ void TrumaInetX::record_disconnect_(uint8_t hci_reason) {
 void TrumaInetX::log_raw(uint32_t ms) {
   ESP_LOGI(TAG, "Logging every parameter message in full for %u s", static_cast<unsigned>(ms / 1000));
   this->session_.log_raw_for(ms);
+}
+
+void TrumaInetX::check_heater_address_() {
+  using truma_inetx_proto::DEV_HEATER;
+  bool yaml_uses_default = false;
+  for (auto *l : this->listeners_)
+    yaml_uses_default |= l->address() == DEV_HEATER;
+  if (!yaml_uses_default)
+    return;
+  const auto &devs = this->session_.bus.devices;
+  auto has_params = [&devs](uint16_t a) {
+    auto it = devs.find(a);
+    return it != devs.end() && !it->second.params.empty();
+  };
+  if (has_params(DEV_HEATER))
+    return;
+  for (uint16_t a = 0x0202; a <= 0x0208; a++) {
+    if (has_params(a)) {
+      ESP_LOGW(TAG,
+               "The heater answers at bus address 0x%04X, but the YAML expects it at 0x%04X: heater entities will "
+               "stay unknown. Set 'heater_address: \"0x%04X\"' under substitutions (or replace 0x%04X in the YAML).",
+               a, DEV_HEATER, a, DEV_HEATER);
+      return;
+    }
+  }
 }
 
 void TrumaInetX::dump_bus() {

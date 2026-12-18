@@ -8,7 +8,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-used = set(re.findall(r"\$\{(\w+)\}", (ROOT / "truma-inetx.yaml").read_text(encoding="utf-8")))
+example = (ROOT / "truma-inetx.yaml").read_text(encoding="utf-8")
+used = set(re.findall(r"\$\{(\w+)\}", example))
+# Substitutions defined in the example YAML itself (e.g. heater_address) are not language keys.
+own = re.search(r"^substitutions:\n((?:[ #].*\n|\n)*)", example, re.M)
+if own:
+    used -= set(re.findall(r"^  (\w+):", own.group(1), re.M))
 failed = False
 keysets = {}
 for lang in sorted((ROOT / "lang").glob("*.yaml")):

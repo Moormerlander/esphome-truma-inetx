@@ -12,9 +12,16 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.3
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.4
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
+
+substitutions:
+  # Bus address of the heater. Usually 0x0201. After a panel swap it can be
+  # different (e.g. 0x0203): the log then warns "The heater answers at bus address ...".
+  # Bus-Adresse der Heizung. Meist 0x0201. Nach einem Panel-Tausch kann sie anders
+  # sein (z. B. 0x0203): Das Log warnt dann mit "The heater answers at bus address ...".
+  heater_address: "0x0201"
 
 esphome:
   name: truma-inetx
@@ -74,7 +81,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.3
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.4
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -142,11 +149,11 @@ binary_sensor:
     name: "${fresh_water_autofill}"
     device_id: truma_bordnetz
     entity_category: diagnostic
-  # --- Heater (Combi, 0x0201) ---
+  # --- Heater (Combi, ${heater_address}) ---
   - platform: truma_inetx
     topic: AirCirculation
     param: Active
-    address: 0x0201
+    address: ${heater_address}
     on_values: [1]
     name: "${air_circulation_active}"
     device_id: truma_heizung
@@ -154,7 +161,7 @@ binary_sensor:
   - platform: truma_inetx
     topic: EnergySrc
     param: NeedsEnergySrc
-    address: 0x0201
+    address: ${heater_address}
     name: "${heater_needs_energy_source}"
     device_id: truma_heizung
     entity_category: diagnostic
@@ -170,7 +177,7 @@ binary_sensor:
   - platform: truma_inetx
     topic: AirHeating
     param: Active
-    address: 0x0201
+    address: ${heater_address}
     on_values: [1]
     name: "${heating_active}"
     device_id: truma_heizung
@@ -178,7 +185,7 @@ binary_sensor:
   - platform: truma_inetx
     topic: WaterHeating
     param: Active
-    address: 0x0201
+    address: ${heater_address}
     on_values: [1]
     name: "${hot_water_active}"
     device_id: truma_heizung
@@ -275,7 +282,7 @@ text_sensor:
     entity_category: diagnostic
   - platform: truma_inetx
     format: firmware
-    address: 0x0201
+    address: ${heater_address}
     name: "${heater_firmware}"
     device_id: truma_heizung
     entity_category: diagnostic
@@ -409,7 +416,7 @@ climate:
     name: "${heater}"
     device_id: truma_heizung
     supported_modes: [HEAT, FAN_ONLY]
-    appliance_address: 0x0201
+    appliance_address: ${heater_address}
 
 sensor:
   # Number of armed panel timers
@@ -426,7 +433,7 @@ sensor:
     topic: AirHeating
     param: Temp
     id: room_temp
-    address: 0x0201
+    address: ${heater_address}
     name: "${room_temperature}"
     device_id: truma_heizung
     unit_of_measurement: "°C"
@@ -438,7 +445,7 @@ sensor:
   - platform: truma_inetx
     topic: WaterHeating
     param: Temp
-    address: 0x0201
+    address: ${heater_address}
     name: "${water_temperature}"
     device_id: truma_heizung
     unit_of_measurement: "°C"
@@ -570,7 +577,7 @@ sensor:
   - platform: truma_inetx
     topic: AirHeating
     param: TgtTemp
-    address: 0x0201
+    address: ${heater_address}
     name: "${heater_target_temperature}"
     device_id: truma_heizung
     unit_of_measurement: "°C"
@@ -594,14 +601,14 @@ sensor:
   - platform: truma_inetx
     topic: EnergySrc
     param: GasLevel
-    address: 0x0201
+    address: ${heater_address}
     name: "${gas_level}"
     device_id: truma_heizung
     entity_category: diagnostic
   - platform: truma_inetx
     topic: WaterHeating
     param: FasterHeatingModeTime
-    address: 0x0201
+    address: ${heater_address}
     name: "${hot_water_boost_remaining}"
     device_id: truma_heizung
     unit_of_measurement: "min"
@@ -758,7 +765,7 @@ number:
   - platform: truma_inetx
     topic: AirCirculation
     param: FanLevel
-    address: 0x0201
+    address: ${heater_address}
     # Only in ventilation mode (climate "Fan only"). While heating, the heater
     # sets the fan speed itself (Comfort/Fast).
     name: "${fan_level}"
@@ -785,7 +792,7 @@ select:
   - platform: truma_inetx
     topic: WaterHeating
     param: Mode
-    address: 0x0201
+    address: ${heater_address}
     name: "${hot_water_mode}"
     device_id: truma_heizung
     options:
@@ -795,7 +802,7 @@ select:
   - platform: truma_inetx
     topic: AirHeating
     param: Mode
-    address: 0x0201
+    address: ${heater_address}
     name: "${heating_mode}"
     device_id: truma_heizung
     options:
@@ -809,7 +816,7 @@ select:
   # - platform: truma_inetx
   #   topic: EnergySrc
   #   param: DieselLevel
-  #   address: 0x0201
+  #   address: ${heater_address}
   #   name: "${energy_diesel}"
   #   device_id: truma_heizung
   #   icon: mdi:fuel
@@ -819,7 +826,7 @@ select:
   # - platform: truma_inetx
   #   topic: EnergySrc
   #   param: ElectricLevel
-  #   address: 0x0201
+  #   address: ${heater_address}
   #   name: "${electric_power}"
   #   device_id: truma_heizung
   #   icon: mdi:flash
@@ -883,13 +890,13 @@ switch:
   - platform: truma_inetx
     topic: WaterHeating
     param: Active
-    address: 0x0201
+    address: ${heater_address}
     name: "${hot_water}"
     device_id: truma_heizung
   - platform: truma_inetx
     topic: WaterHeating
     param: FasterHeatingMode
-    address: 0x0201
+    address: ${heater_address}
     name: "${hot_water_boost}"
     device_id: truma_heizung
   - platform: truma_inetx
