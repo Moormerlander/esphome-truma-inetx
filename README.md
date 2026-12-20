@@ -8,7 +8,7 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: 1.0.4 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
+> **Status: 1.0.5 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
@@ -188,6 +188,7 @@ truma_inetx:
   language: en              # en | de: language of status, "Last Disconnect" and timer texts
   supervision_timeout: 20s  # how long the link survives without hearing the panel (2-32 s)
   time_sync: true           # set the panel clock from time_id after connecting and daily
+  verify_writes: true       # restart the session if the panel takes a command and never applies it
   privacy: true             # changing Bluetooth addresses (recommended for new installations, see below)
   startup_delay: 90s        # wait after boot before connecting (default: 90 s)
   disconnect_on_shutdown: false  # test option: disconnect cleanly before a planned restart
@@ -306,6 +307,26 @@ parameters.
 
 "Fan Level (Ventilation)" only applies in ventilation mode (climate set to *Fan only*). While
 heating, the heater sets the fan speed itself – use the heating mode (Comfort/Fast) instead.
+
+Since 1.0.5 the ESP sends ventilation in the order a Combi needs (verified on a Combi 6 by
+WomoNET/ha-truma-inetx): switching to *Fan only* sets the mode first and then switches air
+circulation on; leaving it switches air circulation off first and then sets the new mode. A
+fan level set in *Fan only* while air circulation is off switches it on first.
+
+### Commands and confirmation
+
+Since 1.0.5 every command is checked: the device must report the new value within 15 s. If the
+panel acknowledges a command and silently discards it, the ESP restarts the session (log:
+`acknowledged ... but never applied it`) – the only thing measured to make commands work
+again. `verify_writes: false` turns this off (the log then only warns).
+
+Choosing a hot water step while hot water is off switches hot water on first and sends the
+step once the heater reports "on" or "ready" – a step sent earlier leaves a Combi stuck in
+"ready".
+
+When nothing is reported for 45 s (heater off, quiet bus), the ESP asks the panel a small
+question (keep-alive). Its answer keeps a healthy but quiet connection from being dropped
+after 90 s; a dead connection cannot answer and is still detected.
 
 ### Truma Aventa Compact Plus 2nd gen (air conditioner)
 
@@ -455,6 +476,7 @@ Since **ESPHome 2026.12**, ESP32 builds use **ESP-IDF 6.1** (Espressif's framewo
 
 - Protocol knowledge and measurements: [rpodgorny/hass-truma-inetx](https://github.com/rpodgorny/hass-truma-inetx) (GPL-3.0)
 - Original reverse engineering: [daaaaan/truma-inetx-ble](https://github.com/daaaaan/truma-inetx-ble)
+- Keep-alive, command check and Combi command sequences (1.0.5): [darenshaw/truma-inet-x-ha](https://github.com/darenshaw/truma-inet-x-ha) (GPL-3.0) and [WomoNET/ha-truma-inetx](https://github.com/WomoNET/ha-truma-inetx)
 
 The C++ code is a reimplementation; no code was taken from the unlicensed upstream protocol
 module. Because logic and measurements come from the GPL project, this project is released

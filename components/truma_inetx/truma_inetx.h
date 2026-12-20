@@ -113,6 +113,8 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   void set_startup_delay(uint32_t ms) { this->startup_delay_ms_ = ms; }
   void set_disconnect_on_shutdown(bool on) { this->disconnect_on_shutdown_ = on; }
   void set_time_sync(bool b) { this->time_sync_ = b; }
+  // Restart the session when the panel acknowledges a write and never applies it.
+  void set_verify_writes(bool b) { this->session_.verify_writes = b; }
   // Write the Home Assistant time into the panel clock and check the result.
   void sync_panel_time();
   bool german() const { return this->german_; }
@@ -144,6 +146,19 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   bool write_param(const std::string &topic, const std::string &param, int32_t value, uint16_t address = 0);
   bool write_param_text(const std::string &topic, const std::string &param, const std::string &value,
                         uint16_t address = 0);
+  // Write `first`, and `then` only once the device has applied `first`.
+  bool write_param_then(const std::string &topic, const std::string &param, int32_t value, uint16_t address,
+                        const std::string &then_topic, const std::string &then_param, int32_t then_value,
+                        uint16_t then_address);
+  // write_param for entities that set a step or level: switches the function
+  // on first where the appliance ignores a step while it is off.
+  //  - WaterHeating.<step> with hot water off: Active=1 first, the step once
+  //    the heater reports on/ready (a step sent earlier leaves a Combi stuck
+  //    in "ready").
+  //  - AirCirculation.FanLevel in ventilation (RoomClimate.Mode 5) with air
+  //    circulation off: AirCirculation.Active=1 first, or the level is ignored.
+  // Verified on a Combi 6 by WomoNET/ha-truma-inetx.
+  bool write_step(const std::string &topic, const std::string &param, int32_t value, uint16_t address = 0);
 
   // --- state for entities ------------------------------------------------
   const truma_inetx_proto::CborValue *get_value(const std::string &topic, const std::string &param, uint16_t address = 0) const {

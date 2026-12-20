@@ -26,6 +26,7 @@ CONF_SUPERVISION_TIMEOUT = "supervision_timeout"
 CONF_STARTUP_DELAY = "startup_delay"
 CONF_DISCONNECT_ON_SHUTDOWN = "disconnect_on_shutdown"
 CONF_TIME_SYNC = "time_sync"
+CONF_VERIFY_WRITES = "verify_writes"
 CONF_TOPIC = "topic"
 CONF_PARAM = "param"
 CONF_ADDRESS = "address"
@@ -58,6 +59,9 @@ _SCHEMA = (
             # rides out WiFi/BLE coexistence gaps (max 32 s by the BLE spec).
             # Set the panel clock from time_id after connecting and once a day.
             cv.Optional(CONF_TIME_SYNC, default=True): cv.boolean,
+            # Restart the session when the panel acknowledges a write but never
+            # applies it (the value is not published within 15 s).
+            cv.Optional(CONF_VERIFY_WRITES, default=True): cv.boolean,
             cv.Optional(CONF_SUPERVISION_TIMEOUT, default="20s"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=cv.TimePeriod(seconds=2), max=cv.TimePeriod(seconds=32)),
@@ -176,6 +180,7 @@ async def to_code(config):
     cg.add(var.set_startup_delay(startup_delay))
     cg.add(var.set_disconnect_on_shutdown(config[CONF_DISCONNECT_ON_SHUTDOWN]))
     cg.add(var.set_time_sync(config[CONF_TIME_SYNC]))
+    cg.add(var.set_verify_writes(config[CONF_VERIFY_WRITES]))
     if CONF_TIME_ID in config:
         rtc = await cg.get_variable(config[CONF_TIME_ID])
         cg.add(var.set_time(rtc))

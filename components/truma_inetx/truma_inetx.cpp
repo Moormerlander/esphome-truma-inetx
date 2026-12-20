@@ -280,6 +280,7 @@ void TrumaInetX::dump_config() {
   if (this->disconnect_on_shutdown_)
     ESP_LOGCONFIG(TAG, "  Disconnect on shutdown: YES");
   ESP_LOGCONFIG(TAG, "  User name: %s", this->session_.identity.user_name.c_str());
+  ESP_LOGCONFIG(TAG, "  Verify writes: %s", YESNO(this->session_.verify_writes));
   ESP_LOGCONFIG(TAG, "  App MUID: %s", this->session_.identity.muid.c_str());
   ESP_LOGCONFIG(TAG, "  Pairing window: %us", static_cast<unsigned>(this->pairing_timeout_ / 1000));
   ESP_LOGCONFIG(TAG, "  LE privacy: %s", YESNO(this->privacy_));
@@ -1261,6 +1262,34 @@ void TrumaInetX::dump_bus() {
 
 bool TrumaInetX::write_param(const std::string &topic, const std::string &param, int32_t value, uint16_t address) {
   return this->session_.write(topic, param, truma_inetx_proto::CborValue::make_int(value), address);
+}
+
+bool TrumaInetX::write_param_then(const std::string &topic, const std::string &param, int32_t value,
+                                  uint16_t address, const std::string &then_topic, const std::string &then_param,
+                                  int32_t then_value, uint16_t then_address) {
+  truma_inetx_proto::FollowUp next{then_topic, then_param, then_value, then_address};
+  return this->session_.write(topic, param, truma_inetx_proto::CborValue::make_int(value), address, &next);
+}
+
+bool TrumaInetX::write_step(const std::string &topic, const std::string &param, int32_t value, uint16_t address) {
+  if (topic == "WaterHeating" && param != "Active") {
+    const auto *active = this->get_value("WaterHeating", "Active", address);
+    if (active != nullptr && active->is_number() && active->as_int() == 0) {
+      ESP_LOGI(TAG, "Hot water is off: switching it on before setting %s.%s", topic.c_str(), param.c_str());
+      return this->write_param_then("WaterHeating", "Active", 1, address, topic, param, value, address);
+    }
+  } else if (topic == "AirCirculation" && param == "FanLevel" && value > 0) {
+    const auto *mode = this->get_value("RoomClimate", "Mode", truma_inetx_proto::DEV_PANEL);
+    if (mode == nullptr)
+      mode = this->get_value("RoomClimate", "Mode");
+    const auto *circ = this->get_value("AirCirculation", "Active", address);
+    if (mode != nullptr && mode->is_number() && mode->as_int() == 5 && circ != nullptr && circ->is_number() &&
+        circ->as_int() == 0) {
+      ESP_LOGI(TAG, "Ventilation: switching air circulation on before setting the fan level");
+      return this->write_param_then("AirCirculation", "Active", 1, address, topic, param, value, address);
+    }
+  }
+  return this->write_param(topic, param, value, address);
 }
 
 bool TrumaInetX::write_param_text(const std::string &topic, const std::string &param, const std::string &value,

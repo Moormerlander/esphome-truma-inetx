@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.5
+Four improvements taken over from [darenshaw/truma-inet-x-ha](https://github.com/darenshaw/truma-inet-x-ha)
+(GPL-3.0, itself a fork of rpodgorny's hass-truma-inetx); the Combi command sequences were
+verified on a Combi 6 by [WomoNET/ha-truma-inetx](https://github.com/WomoNET/ha-truma-inetx).
+- **Keep-alive:** after 45 s without any message (heater off, quiet bus) the ESP asks the
+  panel's Bluetooth management (`0x0601`) to describe itself. Its acknowledgement counts as a
+  sign of life, so the 90 s watchdog no longer drops a healthy but quiet connection. A dead
+  connection cannot answer and is still detected.
+- **Ventilation (Fan only):** into it, `RoomClimate.Mode` first, then `AirCirculation.Active`
+  on (otherwise a fan level set afterwards is ignored); out of it, `AirCirculation.Active` off
+  first (which is what ends ventilation on the panel), then the new mode. A fan level chosen in
+  ventilation with air circulation off switches it on first. Only where the heater publishes
+  `AirCirculation.Active`.
+- **Hot water step while hot water is off:** `WaterHeating.Active` on first, the step only once
+  the heater reports on (1) or ready (2) – a step sent earlier left a Combi stuck in "ready".
+- **Commands are checked:** the device must publish the new value within 15 s. If the panel
+  acknowledges a command and never applies it, the session is restarted. Not checked: requests
+  (`...Req`), text values, values that are already set. New option `verify_writes` (default
+  `true`); `false` only logs a warning.
+- Tests: keep-alive, unapplied write, follow-up commands.
+- The example YAMLs load the tag `v1.0.5`.
+
 ## 1.0.4
 Thanks to Bedfordcf1962 (#14) for the detailed report.
 - **Heater not at 0x0201:** after a panel swap (iNet X replacing a CP plus) the heater can sit

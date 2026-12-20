@@ -145,11 +145,16 @@ struct Sim : TransportIO {
   int confirms = 0, acks_from_host = 0;
   bool refuse_writes = false;
   bool silent = false;  // never answers registration
+  bool swallow_writes = false;  // acknowledge writes but never apply them
+  bool hot_water_ready = false;  // WaterHeating.Active=1 is echoed as 2 (Combi)
   uint16_t assign = 0x0502;
 
   Sim() {
     params[DEV_PANEL] = {{"RoomClimate", "Mode", 0}, {"RoomClimate", "TgtTemp", 220}};
-    params[DEV_HEATER] = {{"AirHeating", "Temp", 198}, {"AirHeating", "TgtTemp", 200}, {"AirHeating", "Active", 0}};
+    params[DEV_HEATER] = {{"AirHeating", "Temp", 198},     {"AirHeating", "TgtTemp", 200},
+                          {"AirHeating", "Active", 0},     {"WaterHeating", "Active", 0},
+                          {"WaterHeating", "Mode", 0},     {"AirCirculation", "Active", 0},
+                          {"AirCirculation", "FanLevel", 0}};
     params[0x0405] = {{"FreshWater", "Level", 50}, {"VBat", "Voltage", 128}};
   }
 
@@ -263,8 +268,12 @@ struct Sim : TransportIO {
         auto resp = disc_response(a);
         after(40, [this, resp]() { send_frame(resp); });
       }
-    } else if (f.sub_type == MBP_WRITE && f.has_cbor && f.cbor.get("tn") && f.cbor.get("pn")) {
+    } else if (f.sub_type == MBP_WRITE && f.has_cbor && f.cbor.get("tn") && f.cbor.get("pn") && !swallow_writes) {
       // echo the new value as an info frame from the device
+      CborValue v = *f.cbor.get("v");
+      if (hot_water_ready && f.cbor.get("tn")->s == "WaterHeating" && f.cbor.get("pn")->s == "Active" &&
+          v.type == CborValue::INT && v.i == 1)
+        v.i = 2;
       CborWriter w;
       w.map(3);
       w.text("tn");
@@ -272,7 +281,7 @@ struct Sim : TransportIO {
       w.text("pn");
       w.text(f.cbor.get("pn")->s);
       w.text("v");
-      w.value(*f.cbor.get("v"));
+      w.value(v);
       auto info = build_frame(assign, f.dest, CTRL_MBP, MBP_INFO, 0, w.bytes());
       after(50, [this, info]() { send_frame(info); });
     }
@@ -389,7 +398,22 @@ static void test_session_happy() {
     if (f.sub_type == MBP_WRITE && f.has_cbor && f.cbor.get("pn") && f.cbor.get("pn")->s == "MeasureRequest")
       measure2++;
   CHECK(measure2 >= 2);
-  sim.present.erase(0x0405);  // nothing echoes any more
+  // A quiet bus is not a dead one: the keep-alive's acknowledgement holds the
+  // link while nothing is published.
+  sim.present.erase(0x0405);  // no more tank answers
+  size_t probes_before = 0;
+  for (auto &f : sim.received)
+    if (f.sub_type == MBP_PARAM_DISC)
+      probes_before++;
+  sim.run(s, 200000);
+  CHECK(!failed && s.running());
+  size_t probes = 0;
+  for (auto &f : sim.received)
+    if (f.sub_type == MBP_PARAM_DISC)
+      probes++;
+  CHECK(probes > probes_before);
+  // Nothing acknowledges any more (half-open link): the watchdog trips.
+  sim.present.clear();
   sim.run(s, 95000);
   CHECK(failed);
 }
@@ -455,6 +479,107 @@ static void test_stray_cmd() {
   CHECK(s.running() && !t.invalidated());
 }
 
+static void connect(Sim &sim, Transport &t, Session &s) {
+  sim.t = &t;
+  t.set_mtu(247);
+  sim.mtu = 247;
+  s.start(sim.now);
+  sim.run(s, 110000);
+}
+
+static std::vector<std::string> writes_seen(const Sim &sim, size_t from) {
+  std::vector<std::string> out;
+  for (size_t k = from; k < sim.received.size(); k++) {
+    const Frame &f = sim.received[k];
+    if (f.sub_type == MBP_WRITE && f.has_cbor && f.cbor.get("tn") && f.cbor.get("pn") && f.cbor.get("v") &&
+        f.cbor.get("pn")->s != "MeasureRequest")
+      out.push_back(f.cbor.get("tn")->s + "." + f.cbor.get("pn")->s + "=" + f.cbor.get("v")->to_string());
+  }
+  return out;
+}
+
+static void test_write_not_applied() {
+  printf("session: acknowledged but unapplied write restarts the session\n");
+  {
+    Sim sim;
+    Transport t(&sim);
+    Session s(&t);
+    bool failed = false;
+    s.on_failed = [&](const char *) { failed = true; };
+    connect(sim, t, s);
+    CHECK(s.running());
+    sim.swallow_writes = true;
+    CHECK(s.write("AirHeating", "TgtTemp", CborValue::make_int(150)));
+    sim.run(s, 10000);
+    CHECK(!failed && s.pending_writes() == 1);
+    sim.run(s, 7000);
+    CHECK(failed);
+  }
+  {
+    printf("  ... unless verify_writes is off\n");
+    Sim sim;
+    Transport t(&sim);
+    Session s(&t);
+    s.verify_writes = false;
+    bool failed = false;
+    s.on_failed = [&](const char *) { failed = true; };
+    connect(sim, t, s);
+    sim.swallow_writes = true;
+    CHECK(s.write("AirHeating", "TgtTemp", CborValue::make_int(150)));
+    sim.run(s, 20000);
+    CHECK(!failed && s.running() && s.pending_writes() == 0);
+  }
+  {
+    printf("  ... and not for requests, text or values already set\n");
+    Sim sim;
+    Transport t(&sim);
+    Session s(&t);
+    bool failed = false;
+    s.on_failed = [&](const char *) { failed = true; };
+    connect(sim, t, s);
+    sim.swallow_writes = true;
+    CHECK(s.write("ErrorReset", "Req", CborValue::make_int(1), DEV_PANEL));
+    CHECK(s.write("TimeAndDate", "Time", CborValue::make_text("12:00"), DEV_PANEL));
+    CHECK(s.write("AirHeating", "TgtTemp", CborValue::make_int(200)));  // already 200
+    sim.run(s, 20000);
+    CHECK(!failed && s.running() && s.pending_writes() == 0);
+  }
+}
+
+static void test_follow_up() {
+  printf("session: a follow-up write waits until the first is applied\n");
+  Sim sim;
+  sim.hot_water_ready = true;
+  Transport t(&sim);
+  Session s(&t);
+  bool failed = false;
+  s.on_failed = [&](const char *) { failed = true; };
+  connect(sim, t, s);
+  size_t from = sim.received.size();
+  // Combi hot water: switch on, wait for "ready" (2), then the step.
+  FollowUp step{"WaterHeating", "Mode", 2, DEV_HEATER};
+  CHECK(s.write("WaterHeating", "Active", CborValue::make_int(1), DEV_HEATER, &step));
+  sim.run(s, 3000);
+  auto w = writes_seen(sim, from);
+  CHECK(w.size() == 2);
+  if (w.size() == 2) {
+    CHECK(w[0] == "WaterHeating.Active=1");
+    CHECK(w[1] == "WaterHeating.Mode=2");
+  }
+  CHECK(!failed && s.pending_writes() == 0);
+
+  printf("  ... and is dropped if the first never lands (verify_writes off)\n");
+  s.verify_writes = false;
+  from = sim.received.size();
+  sim.swallow_writes = true;
+  FollowUp circ{"AirCirculation", "Active", 1, DEV_HEATER};
+  CHECK(s.write("RoomClimate", "Mode", CborValue::make_int(5), DEV_PANEL, &circ));
+  sim.run(s, 20000);
+  w = writes_seen(sim, from);
+  CHECK(w.size() == 1);
+  CHECK(!failed && s.running() && s.pending_writes() == 0);
+}
+
 int main(int argc, char **) {
   g_verbose = argc > 1;
   set_log_fn(log_fn);
@@ -465,6 +590,8 @@ int main(int argc, char **) {
   test_session_silent();
   test_refused_write();
   test_stray_cmd();
+  test_write_not_applied();
+  test_follow_up();
   if (g_fail) {
     printf("%d check(s) FAILED\n", g_fail);
     return 1;

@@ -931,7 +931,9 @@ void Session::start(uint32_t now) {
   acked_.clear();
   disc_round_ = 0;
   last_frame_ = now;
+  last_probe_ = now;
   start_time_ = now;
+  writes_.clear();
   enter_(S_REGISTER, now);
   LOGD("session: registering");
   t_->queue_frame(build_register_frame(assigned_), false, 0, DEV_BROADCAST);
@@ -941,6 +943,7 @@ void Session::stop() {
   if (state_ != S_IDLE && state_ != S_FAILED)
     LOGD("session: stopped in state %s", state_name());
   state_ = S_IDLE;
+  writes_.clear();
 }
 
 void Session::fail_(const char *reason) {
@@ -1051,6 +1054,10 @@ void Session::loop(uint32_t now) {
         fail_("no data from the panel for too long -- link is stale");
         break;
       }
+      check_writes_(now);
+      if (state_ != S_RUNNING)
+        break;
+      keep_alive_(now);
       if (time_reached(now, next_measure_) && t_->idle()) {
         next_measure_ = now + measure_interval;
         measure_(now);
@@ -1102,9 +1109,117 @@ void Session::measure_(uint32_t now) {
   (void) now;
 }
 
+void Session::keep_alive_(uint32_t now) {
+  if (keepalive_after == 0 || now - last_frame_ < keepalive_after || now - last_probe_ < keepalive_after ||
+      !t_->idle())
+    return;
+  last_probe_ = now;
+  // The panel only pushes what changes: with the heater off it can say nothing
+  // for minutes, and the stall watchdog would tear down a healthy link. Ask the
+  // panel's Bluetooth management (ten parameters) to describe itself; its
+  // transport acknowledgement is the sign of life -- a half-open link cannot
+  // give one, so the watchdog still catches those. Sent as a probe: no answer
+  // leaves the decision to the watchdog. (Measured by darenshaw/truma-inet-x-ha
+  // on an iNet X with an Alde Compact.)
+  const uint16_t dest = (acked_.count(DEV_BLE_MGMT) || bus.devices.count(DEV_BLE_MGMT)) ? DEV_BLE_MGMT : DEV_PANEL;
+  LOGD("session: bus quiet for %us, keep-alive to 0x%04X", static_cast<unsigned>((now - last_frame_) / 1000), dest);
+  t_->queue_frame(build_param_disc_frame(assigned_, dest), true, disc_gap, dest, TAG_KEEPALIVE);
+}
+
+std::vector<int64_t> landed_values(const std::string &topic, const std::string &param, int64_t value) {
+  // The "is it running" family answers a switch-on with 1 (active) or 2
+  // (on and ready / idle); either means the write was applied. A Combi
+  // switching hot water on reports "ready" first.
+  if (param == "Active" && value == 1 &&
+      (topic == "AirHeating" || topic == "AirCooling" || topic == "AirCirculation" || topic == "WaterHeating"))
+    return {1, 2};
+  // Heating by the heater (3) or by the air conditioner (4): the panel may
+  // report either.
+  if (topic == "RoomClimate" && param == "Mode" && (value == 3 || value == 4))
+    return {3, 4};
+  return {value};
+}
+
+static bool in_list(const std::vector<int64_t> &l, int64_t v) {
+  for (auto x : l)
+    if (x == v)
+      return true;
+  return false;
+}
+
+void Session::check_writes_(uint32_t now) {
+  std::vector<FollowUp> follow;
+  for (size_t k = 0; k < writes_.size();) {
+    PendingWrite &w = writes_[k];
+    if (!w.acked) {
+      k++;
+      continue;
+    }
+    if (w.landed || w.accepted.empty()) {
+      if (w.has_next)
+        follow.push_back(w.next);
+      writes_.erase(writes_.begin() + k);
+      continue;
+    }
+    if (!time_reached(now, w.deadline)) {
+      k++;
+      continue;
+    }
+    const CborValue *cur = bus.get(w.topic, w.param, w.verify_addr);
+    const std::string cur_s = cur != nullptr ? cur->to_string() : std::string("?");
+    if (verify_writes) {
+      LOGW("the panel acknowledged %s.%s = %lld but never applied it (still %s); restarting the session, which is "
+           "the only thing measured to restore writes",
+           w.topic.c_str(), w.param.c_str(), static_cast<long long>(w.accepted.front()), cur_s.c_str());
+      fail_("write acknowledged and not applied");
+      return;  // the session (and writes_) may already have been restarted
+    }
+    LOGW("%s.%s = %lld was acknowledged but not applied (still %s)", w.topic.c_str(), w.param.c_str(),
+         static_cast<long long>(w.accepted.front()), cur_s.c_str());
+    if (w.has_next)
+      LOGW("not sending %s.%s = %d, it depends on that write", w.next.topic.c_str(), w.next.param.c_str(),
+           static_cast<int>(w.next.value));
+    writes_.erase(writes_.begin() + k);
+  }
+  for (auto &f : follow) {
+    if (state_ != S_RUNNING)
+      break;
+    write(f.topic, f.param, CborValue::make_int(f.value), f.dest);
+  }
+}
+
 void Session::handle_sent_(const TxResult &r) {
   if (r.tag == TAG_DISC && r.success)
     acked_.insert(r.dest);
+  if (r.tag == TAG_KEEPALIVE) {
+    if (r.success) {
+      last_frame_ = now_;  // an acknowledged answer is a sign of life
+    } else {
+      LOGD("session: keep-alive to 0x%04X not acknowledged", r.dest);
+    }
+  }
+  if (r.tag == TAG_WRITE) {
+    // Frames go out in order, so this answers the oldest unacknowledged write.
+    for (size_t k = 0; k < writes_.size(); k++) {
+      PendingWrite &w = writes_[k];
+      if (w.acked)
+        continue;
+      if (!r.success) {
+        writes_.erase(writes_.begin() + k);  // the transport ends the session anyway
+        break;
+      }
+      w.acked = true;
+      w.deadline = now_ + write_confirm_timeout;
+      if (w.accepted.empty()) {
+        w.landed = true;
+      } else {
+        const CborValue *cur = bus.get(w.topic, w.param, w.verify_addr);
+        if (cur != nullptr && cur->is_number() && in_list(w.accepted, cur->as_int()))
+          w.landed = true;
+      }
+      break;
+    }
+  }
   if (r.tag == TAG_MEASURE_FRESH || r.tag == TAG_MEASURE_GREY) {
     auto key = std::make_pair(r.dest, static_cast<uint8_t>(r.tag == TAG_MEASURE_FRESH ? 0 : 1));
     if (r.success) {
@@ -1155,6 +1270,13 @@ void Session::handle_frame_(const Frame &f) {
         v->type == CborValue::NUL)
       return;
     const bool changed = bus.update(f.src, tn->s, pn->s, *v, now_);
+    if (!writes_.empty() && v->is_number()) {
+      for (auto &w : writes_) {
+        if (!w.landed && (w.verify_addr == 0 || w.verify_addr == f.src) && w.param == pn->s && w.topic == tn->s &&
+            in_list(w.accepted, v->as_int()))
+          w.landed = true;
+      }
+    }
     if (log_params && changed)
       LOGD("0x%04X %s.%s = %s", f.src, tn->s.c_str(), pn->s.c_str(), v->to_string().c_str());
     if (changed && on_update)
@@ -1199,7 +1321,8 @@ uint16_t Session::resolve_dest(const std::string &topic, const std::string &para
   return a;
 }
 
-bool Session::write(const std::string &topic, const std::string &param, const CborValue &value, uint16_t dest) {
+bool Session::write(const std::string &topic, const std::string &param, const CborValue &value, uint16_t dest,
+                    const FollowUp *next) {
   if (state_ != S_RUNNING) {
     LOGW("write %s.%s ignored: not connected to the panel", topic.c_str(), param.c_str());
     return false;
@@ -1211,7 +1334,32 @@ bool Session::write(const std::string &topic, const std::string &param, const Cb
     return false;
   }
   LOGI("write %s.%s = %s -> 0x%04X", topic.c_str(), param.c_str(), value.to_string().c_str(), dest);
-  t_->queue_frame(build_write_frame(assigned_, dest, topic, param, value), false, 0, dest);
+
+  PendingWrite w;
+  w.topic = topic;
+  w.param = param;
+  w.verify_addr = bus.get(topic, param, dest) != nullptr ? dest : 0;
+  const CborValue *cur = bus.get(topic, param, w.verify_addr);
+  const bool is_req = param.size() >= 3 && param.compare(param.size() - 3, 3, "Req") == 0;
+  // Nothing to wait for: a text value, a one-shot request (...Req, read back as
+  // 0), a parameter nothing publishes, or a value that already is the
+  // published one.
+  if (value.type == CborValue::INT && !is_req && cur != nullptr && cur->is_number()) {
+    w.accepted = landed_values(topic, param, value.i);
+    if (in_list(w.accepted, cur->as_int()))
+      w.accepted.clear();
+  }
+  // A newer write to the same parameter supersedes the check of an older one
+  // (a slider moved several times).
+  for (auto &o : writes_)
+    if (o.topic == topic && o.param == param && o.verify_addr == w.verify_addr)
+      o.accepted.clear();
+  if (next != nullptr) {
+    w.has_next = true;
+    w.next = *next;
+  }
+  writes_.push_back(std::move(w));
+  t_->queue_frame(build_write_frame(assigned_, dest, topic, param, value), false, 0, dest, TAG_WRITE);
   return true;
 }
 

@@ -220,8 +220,8 @@ class TrumaNumber : public number::Number, public TrumaListener {
  protected:
   void control(float value) override {
     // No optimistic state: the device confirms by publishing the new value.
-    this->parent_->write_param(this->topic_, this->param_, static_cast<int32_t>(lroundf(value / this->scale_)),
-                               this->address_);
+    this->parent_->write_step(this->topic_, this->param_, static_cast<int32_t>(lroundf(value / this->scale_)),
+                              this->address_);
   }
   float scale_{1.0f};
 };
@@ -250,7 +250,7 @@ class TrumaSelect : public select::Select, public TrumaListener {
     const auto &options = this->traits.get_options();
     for (size_t k = 0; k < this->values_.size() && k < options.size(); k++) {
       if (value == options[k]) {
-        this->parent_->write_param(this->topic_, this->param_, this->values_[k], this->address_);
+        this->parent_->write_step(this->topic_, this->param_, this->values_[k], this->address_);
         return;
       }
     }
@@ -475,13 +475,37 @@ class TrumaClimate : public climate::Climate, public TrumaListener {
     climate::ClimateMode target_mode = this->mode;
     if (call.get_mode().has_value()) {
       target_mode = *call.get_mode();
-      this->parent_->write_param("RoomClimate", "Mode", from_mode_(target_mode), truma_inetx_proto::DEV_PANEL);
+      this->set_mode_(target_mode);
     }
     if (call.get_target_temperature().has_value()) {
       const float t = *call.get_target_temperature();
       this->parent_->write_param(setpoint_topic_(target_mode), "TgtTemp", static_cast<int32_t>(lroundf(t * 10.0f)));
     }
     // No optimistic publish: the panel/heater echo the new values.
+  }
+
+  // Ventilation takes more than the mode, in a fixed order (verified on a
+  // Combi 6 by WomoNET/ha-truma-inetx, taken over from darenshaw/truma-inet-x-ha):
+  //  - into it: the mode first, then AirCirculation.Active on, or a fan level
+  //    set afterwards is ignored;
+  //  - out of it: AirCirculation.Active off first, which is what actually ends
+  //    ventilation on the panel, then the new mode.
+  // Only where the appliance publishes AirCirculation.Active.
+  void set_mode_(climate::ClimateMode target) {
+    using truma_inetx_proto::DEV_PANEL;
+    const int32_t raw = from_mode_(target);
+    const truma_inetx_proto::CborValue *circ = this->parent_->get_value("AirCirculation", "Active", this->appliance_);
+    const bool has_circ = circ != nullptr && circ->is_number();
+    const bool in_fan = this->mode == climate::CLIMATE_MODE_FAN_ONLY;
+    if (in_fan && target != climate::CLIMATE_MODE_FAN_ONLY && has_circ && circ->as_int() != 0) {
+      this->parent_->write_param_then("AirCirculation", "Active", 0, this->appliance_, "RoomClimate", "Mode", raw,
+                                      DEV_PANEL);
+    } else if (!in_fan && target == climate::CLIMATE_MODE_FAN_ONLY && has_circ && circ->as_int() == 0) {
+      this->parent_->write_param_then("RoomClimate", "Mode", raw, DEV_PANEL, "AirCirculation", "Active", 1,
+                                      this->appliance_);
+    } else {
+      this->parent_->write_param("RoomClimate", "Mode", raw, DEV_PANEL);
+    }
   }
 
   std::vector<climate::ClimateMode> modes_;

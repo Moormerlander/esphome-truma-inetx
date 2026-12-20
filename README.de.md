@@ -8,7 +8,7 @@ spricht nur noch per ESPHome-API über WLAN mit dem ESP.
 
 Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 
-> **Status: 1.0.0 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
+> **Status: 1.0.5 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
 > Getestet an einem iNet X Pro Panel (Software 3.4.27) mit Combi 6 und Schaudt EBL, von Testern
 > auch mit Panel-Software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2. Gen. und Nordelettronica NE315 Gen2. Mit einem
@@ -192,6 +192,7 @@ truma_inetx:
   language: de              # en | de: Sprache von Status, „Letzte Trennung“ und Zeitschaltuhren
   supervision_timeout: 20s  # so lange überlebt die Verbindung ohne Lebenszeichen vom Panel (2–32 s)
   time_sync: true           # Panel-Uhr nach dem Verbinden und täglich aus time_id stellen
+  verify_writes: true       # Sitzung neu starten, wenn das Panel einen Befehl annimmt, aber nie ausführt
   privacy: true             # wechselnde Bluetooth-Adressen (empfohlen für neue Installationen, siehe unten)
   startup_delay: 90s        # nach dem Start so lange mit dem Verbinden warten (Standard: 90 s)
   disconnect_on_shutdown: false  # Testschalter: vor einem geplanten Neustart sauber trennen
@@ -314,6 +315,27 @@ Dokumentation dieser Parameter.
 
 „Lüfterstufe (Lüften)“ wirkt nur im Modus Lüften (Klima auf *Nur Lüften*). Beim Heizen regelt die
 Heizung das Gebläse selbst – dafür den Heizmodus (Komfort/Schnell) verwenden.
+
+Seit 1.0.5 schickt der ESP das Lüften in der Reihenfolge, die eine Combi braucht (an einer
+Combi 6 geprüft von WomoNET/ha-truma-inetx): Beim Wechsel auf *Nur Lüften* erst den Modus, dann
+die Luftumwälzung einschalten; beim Verlassen erst die Luftumwälzung ausschalten, dann den neuen
+Modus setzen. Wird in *Nur Lüften* eine Lüfterstufe gewählt, während die Luftumwälzung aus ist,
+schaltet der ESP sie vorher ein.
+
+### Befehle und Bestätigung
+
+Seit 1.0.5 wird jeder Befehl geprüft: Das Gerät muss den neuen Wert innerhalb von 15 s melden.
+Nimmt das Panel einen Befehl an und verwirft ihn stillschweigend, startet der ESP die Sitzung
+neu (Log: `acknowledged ... but never applied it`) – nur das hat nachweislich geholfen, damit
+Befehle wieder ankommen. `verify_writes: false` schaltet das ab (dann nur eine Warnung im Log).
+
+Wird eine Warmwasserstufe gewählt, während das Warmwasser aus ist, schaltet der ESP zuerst das
+Warmwasser ein und schickt die Stufe erst, wenn die Heizung „ein“ oder „bereit“ meldet – eine
+früher geschickte Stufe lässt eine Combi in „bereit“ hängen.
+
+Kommt 45 s lang keine Meldung (Heizung aus, ruhiger Bus), stellt der ESP dem Panel eine kleine
+Anfrage (Keep-Alive). Die Antwort verhindert, dass eine gesunde, aber ruhige Verbindung nach
+90 s getrennt wird; eine tote Verbindung kann nicht antworten und wird weiterhin erkannt.
 
 ### Truma Aventa Compact Plus 2. Generation (Klimaanlage)
 
@@ -466,6 +488,7 @@ Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
 
 - Protokollwissen und Messungen: [rpodgorny/hass-truma-inetx](https://github.com/rpodgorny/hass-truma-inetx) (GPL-3.0)
 - Ursprüngliches Reverse Engineering: [daaaaan/truma-inetx-ble](https://github.com/daaaaan/truma-inetx-ble)
+- Keep-Alive, Befehlsprüfung und Combi-Befehlsfolgen (1.0.5): [darenshaw/truma-inet-x-ha](https://github.com/darenshaw/truma-inet-x-ha) (GPL-3.0) und [WomoNET/ha-truma-inetx](https://github.com/WomoNET/ha-truma-inetx)
 
 Der C++-Code ist eine Neuimplementierung, es wurde kein Code aus dem unlizenzierten
 Upstream-Protokollmodul übernommen. Weil Logik und Messwissen aus dem GPL-Projekt stammen,

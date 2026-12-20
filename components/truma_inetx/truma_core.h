@@ -44,6 +44,9 @@ static const uint16_t DEV_MSG_BROKER = 0x0000;
 static const uint16_t DEV_PANEL = 0x0101;
 static const uint16_t DEV_HEATER = 0x0201;
 static const uint16_t DEV_APP_DEFAULT = 0x0500;
+// The panel's own Bluetooth device management: the smallest device that
+// answers a parameter discovery, used as the keep-alive target.
+static const uint16_t DEV_BLE_MGMT = 0x0601;
 
 static const uint8_t CTRL_REGISTRATION = 0x01;
 static const uint8_t CTRL_MBP = 0x03;
@@ -269,6 +272,17 @@ class Bus {
 // ---------------------------------------------------------------------------
 // Session: registration, subscription, identity, parameter discovery, and
 // the held link afterwards.
+// A write sent once an earlier one has been applied (see Session::write).
+struct FollowUp {
+  std::string topic;
+  std::string param;
+  int32_t value{0};
+  uint16_t dest{0};
+};
+
+// The published values that prove a write of `value` was applied.
+std::vector<int64_t> landed_values(const std::string &topic, const std::string &param, int64_t value);
+
 struct Identity {
   std::string user_name{"ESPHome"};
   std::string muid;  // upper-case UUID
@@ -301,7 +315,13 @@ class Session {
   uint16_t assigned_addr() const { return assigned_; }
 
   // Queue a parameter write. dest==0 resolves the destination from the bus.
-  bool write(const std::string &topic, const std::string &param, const CborValue &value, uint16_t dest = 0);
+  // After the transport acknowledged it, the write is checked: the device must
+  // publish the new value within write_confirm_timeout, or (verify_writes) the
+  // session is restarted -- the panel sometimes accepts a frame and discards
+  // it. `next` is sent only once this write has been applied.
+  bool write(const std::string &topic, const std::string &param, const CborValue &value, uint16_t dest = 0,
+             const FollowUp *next = nullptr);
+  size_t pending_writes() const { return writes_.size(); }
   uint16_t resolve_dest(const std::string &topic, const std::string &param) const;
   // Ask the tank sensors for a fresh reading.
   void request_measurements();
@@ -329,11 +349,29 @@ class Session {
   uint32_t stall_timeout{90000};
   uint32_t measure_interval{60000};
   uint32_t startup_timeout{120000};
+  // A quiet bus is not a dead one: after this long without a frame, ask the
+  // panel something small. 0 = off.
+  uint32_t keepalive_after{45000};
+  uint32_t write_confirm_timeout{15000};
+  bool verify_writes{true};
 
  private:
   bool log_raw_on_{false};
   uint32_t log_raw_until_{0};
-  enum TxTag : uint8_t { TAG_NONE, TAG_DISC, TAG_MEASURE_FRESH, TAG_MEASURE_GREY };
+  enum TxTag : uint8_t { TAG_NONE, TAG_DISC, TAG_MEASURE_FRESH, TAG_MEASURE_GREY, TAG_WRITE, TAG_KEEPALIVE };
+  struct PendingWrite {
+    std::string topic;
+    std::string param;
+    std::vector<int64_t> accepted;  // empty: nothing to wait for
+    uint16_t verify_addr{0};        // 0 = any publisher
+    bool acked{false};
+    bool landed{false};
+    uint32_t deadline{0};
+    bool has_next{false};
+    FollowUp next;
+  };
+  void check_writes_(uint32_t now);
+  void keep_alive_(uint32_t now);
   void handle_frame_(const Frame &f);
   void handle_sent_(const TxResult &r);
   void fail_(const char *reason);
@@ -359,6 +397,8 @@ class Session {
     uint32_t seen_at;
   };
   std::map<std::pair<uint16_t, uint8_t>, Miss> misses_;
+  std::deque<PendingWrite> writes_;
+  uint32_t last_probe_{0};
 };
 
 }  // namespace truma_inetx_proto
