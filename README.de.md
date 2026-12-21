@@ -8,7 +8,7 @@ spricht nur noch per ESPHome-API über WLAN mit dem ESP.
 
 Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 
-> **Status: 1.0.5 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
+> **Status: 1.0.6 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
 > Getestet an einem iNet X Pro Panel (Software 3.4.27) mit Combi 6 und Schaudt EBL, von Testern
 > auch mit Panel-Software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2. Gen. und Nordelettronica NE315 Gen2. Mit einem
@@ -219,6 +219,20 @@ Die Beispiel-YAML hat seit 1.0.0 `privacy: true`.
 > **„Kopplung entfernen“** drücken, den ESP in der Geräteliste des Panels löschen und **neu
 > koppeln**. Wer die neue Beispiel-YAML ohne neues Koppeln über eine alte Installation kopiert,
 > bekommt keine Verbindung.
+
+**`privacy: false` und der Identitätsschlüssel (seit 1.0.6).** Bis 1.0.5 hat der ESP dem Panel
+beim Koppeln seinen Bluetooth-Identitätsschlüssel (IRK) mitgegeben, auch mit `privacy: false`.
+Nach den Bluetooth-Regeln muss sich ein Gerät, das das getan hat, mit einer wechselnden privaten
+Adresse melden; kommt es mit seiner festen Adresse, darf der Bluetooth-Chip des Panels die
+Anfrage stillschweigend ignorieren. Das passt zu den Verbindungsfehlern (`0x3E`), die nur ein
+stromloses Panel behoben hat. Seit 1.0.6 gibt der ESP den Schlüssel nur noch bei
+`privacy: true` mit. Gefunden von einem Tester per Bluetooth-Mitschnitt der Truma-App; mit der
+Änderung verbindet er sich zuverlässig neu, ohne das Panel stromlos zu machen.
+
+> **Wirkt nur beim Koppeln.** Läuft dein ESP stabil: nichts tun. Kennst du die Hänger mit
+> `privacy: false`: auf 1.0.6 aktualisieren, **„Kopplung entfernen“** drücken, den ESP in der
+> Geräteliste des Panels löschen und **neu koppeln**. Ein OTA-Update behält die Kopplung; das
+> Flashen mit dem ESPHome-Web-Flasher löscht sie (dann neu koppeln).
 
 **Elektroblock NE315 Gen2** (Nordelettronica, Adresse 0x0405) meldet zusätzlich Ladezustand
 (`L1Bat.SoC`, %), Strom (`L1Bat.Current`, 0,01 A, + = Laden) und Nennkapazität
@@ -475,9 +489,10 @@ Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
 ## Bekannte Einschränkungen
 
 - **Wiederverbinden nach einem Abbruch:** Mit Panel-Software 3.5.38 kann ein Abbruch eine tote
-  Verbindung im Panel hinterlassen; mit fester Adresse (`privacy: false`) wird der ESP dann
-  abgelehnt, bis das Panel stromlos war. `privacy: true` (siehe Konfiguration) soll das lösen;
-  erste Ergebnisse sind gut, Langzeitergebnisse werden noch gesammelt.
+  Verbindung im Panel hinterlassen; mit fester Adresse (`privacy: false`) wurde der ESP dann
+  abgelehnt, bis das Panel stromlos war. Seit 1.0.6 ist die wahrscheinliche Ursache
+  (Identitätsschlüssel ohne Privacy mitgegeben) behoben – nach neuem Koppeln.
+  Langzeitergebnisse werden noch gesammelt.
 - **Ein einzelner Absturzbericht** (`Abort`) von einem Tester, Ursache wird noch untersucht.
 - **Nur der klassische ESP32** wird unterstützt (nicht C3/S3/C6).
 - Inoffiziell: Truma unterstützt das nicht. Nutzung auf eigene Gefahr.

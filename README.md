@@ -8,7 +8,7 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: 1.0.5 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
+> **Status: 1.0.6 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
@@ -213,6 +213,19 @@ ESP gets back in by itself and the ghost entry disappears later. The example YAM
 > keep `privacy: false` (nothing changes), or set `privacy: true`, flash, press **"Remove
 > pairing"**, delete the ESP in the panel's device list and **pair again**. If you copy the
 > new example YAML over an old installation without re-pairing, the ESP cannot connect.
+
+**`privacy: false` and the identity key (since 1.0.6).** Up to 1.0.5 the ESP handed the panel
+its Bluetooth identity key (IRK) at pairing, also with `privacy: false`. Under the Bluetooth
+rules a device that did so has to connect from a changing private address; the panel's
+Bluetooth chip may silently ignore it when it comes from its fixed address. That fits the
+reconnect failures (`0x3E`) that only a power-cycled panel solved. Since 1.0.6 the ESP only
+hands over the key with `privacy: true`. Found by a tester from a Bluetooth capture of the
+Truma app; with the change he reconnects reliably without power-cycling the panel.
+
+> **Only takes effect when pairing.** If your ESP runs stably: nothing to do. If you know the
+> reconnect problem with `privacy: false`: update to 1.0.6, press **"Remove pairing"**, delete
+> the ESP in the panel's device list and **pair again**. An OTA update keeps the pairing; a
+> flash with the ESPHome web flasher erases it (then pair again).
 
 **Power distribution unit NE315 Gen2** (Nordelettronica, address 0x0405) also reports the
 leisure battery's state of charge (`L1Bat.SoC`, %), current (`L1Bat.Current`, 0.01 A,
@@ -463,9 +476,9 @@ Since **ESPHome 2026.12**, ESP32 builds use **ESP-IDF 6.1** (Espressif's framewo
 ## Known limitations
 
 - **Reconnecting after a drop:** with panel software 3.5.38 a drop can leave a dead link on the
-  panel; with a fixed address (`privacy: false`) the ESP is then refused until the panel is
-  power-cycled. `privacy: true` (see Configuration) is meant to solve this; first results are
-  good, long-term results are still being collected.
+  panel; with a fixed address (`privacy: false`) the ESP was then refused until the panel was
+  power-cycled. Since 1.0.6 the likely cause (identity key handed over without privacy) is
+  fixed – after pairing again. Long-term results are still being collected.
 - **Single crash report** (`Abort`) from one tester, cause still under investigation.
 - **Only the classic ESP32** is supported (not C3/S3/C6).
 - Unofficial: Truma does not support this. Use at your own risk.

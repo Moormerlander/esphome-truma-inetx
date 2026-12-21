@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.6
+- **Reconnect with `privacy: false`:** the ESP no longer hands the panel its identity key (IRK)
+  when pairing without privacy (`ESP_BLE_SM_SET_INIT_KEY` = encryption key only; with
+  `privacy: true` the IRK is still sent, the panel needs it to resolve the ESP's changing
+  address). A peer that handed over an IRK sits on the panel controller's resolving list, and in
+  the default network privacy mode a connection request from its plain public address may be
+  ignored – which fits the `0x3E` reconnect failures that only a power-cycled panel solved.
+  Found by a tester from a Bluetooth capture of the Truma app; with the change he reconnects
+  reliably without power-cycling the panel. The panel's own IRK is still requested.
+  **Takes effect at the next pairing:** installations with reconnect problems remove the
+  pairing (ESP and panel) and pair again; stable installations need not do anything.
+- The example YAMLs load the tag `v1.0.6`.
+
 ## 1.0.5
 Four improvements taken over from [darenshaw/truma-inet-x-ha](https://github.com/darenshaw/truma-inet-x-ha)
 (GPL-3.0, itself a fork of rpodgorny's hass-truma-inetx); the Combi command sequences were

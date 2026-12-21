@@ -307,7 +307,18 @@ void TrumaInetX::ble_ready_() {
   esp_ble_gap_set_security_param(ESP_BLE_SM_IOCAP_MODE, &iocap, sizeof(iocap));
   uint8_t key_size = 16;
   esp_ble_gap_set_security_param(ESP_BLE_SM_MAX_KEY_SIZE, &key_size, sizeof(key_size));
-  uint8_t init_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
+  // Our own identity key (IRK) goes to the panel only with LE privacy. A peer
+  // that handed over an IRK is put on the panel controller's resolving list,
+  // and in the default network privacy mode (Bluetooth 5.0+) a controller
+  // ignores a connection request from that peer's plain identity address. With
+  // privacy off the ESP connects from its public address, so the panel would
+  // silently drop every reconnect (0x3E) until it is power-cycled. Found by a
+  // tester from a Bluetooth capture of the Truma app; with this change he
+  // reconnects reliably without power-cycling the panel. Takes effect at the
+  // next pairing; existing bonds keep what was exchanged then.
+  uint8_t init_key = ESP_BLE_ENC_KEY_MASK;
+  if (this->privacy_)
+    init_key |= ESP_BLE_ID_KEY_MASK;
   esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &init_key, sizeof(init_key));
   // Ask for the panel's identity key (IRK): the panel moves to a new random
   // address after every disconnect, and the IRK is how the stack finds the
