@@ -27,6 +27,9 @@ CONF_STARTUP_DELAY = "startup_delay"
 CONF_DISCONNECT_ON_SHUTDOWN = "disconnect_on_shutdown"
 CONF_TIME_SYNC = "time_sync"
 CONF_VERIFY_WRITES = "verify_writes"
+CONF_MAX_MTU = "max_mtu"
+CONF_RELEASE_TIMEOUT = "release_timeout"
+CONF_RELEASE_ON_HA_OFFLINE = "release_on_ha_offline"
 CONF_TOPIC = "topic"
 CONF_PARAM = "param"
 CONF_ADDRESS = "address"
@@ -75,6 +78,19 @@ _SCHEMA = (
                 cv.Range(max=cv.TimePeriod(seconds=300)),
             ),
             cv.Optional(CONF_DISCONNECT_ON_SHUTDOWN, default=False): cv.boolean,
+            # Largest ATT MTU towards the panel. Smaller values send frames in
+            # smaller pieces (test option, iNet X Panel 2). Default: as negotiated.
+            cv.Optional(CONF_MAX_MTU): cv.int_range(min=23, max=517),
+            # Switch "Bluetooth link" off releases the link for the Truma app;
+            # it comes back on by itself after this time (0s = never).
+            cv.Optional(CONF_RELEASE_TIMEOUT, default="30min"): cv.positive_time_period_milliseconds,
+            # Release the link while Home Assistant has been unreachable this long,
+            # take it back when it returns. Off by default: frost protection on
+            # the ESP needs the link and pauses meanwhile.
+            cv.Optional(CONF_RELEASE_ON_HA_OFFLINE): cv.All(
+                cv.positive_time_period_milliseconds,
+                cv.Range(min=cv.TimePeriod(minutes=1)),
+            ),
             cv.Optional(CONF_TIME_ID): cv.use_id(time_.RealTimeClock),
         }
     )
@@ -181,6 +197,11 @@ async def to_code(config):
     cg.add(var.set_disconnect_on_shutdown(config[CONF_DISCONNECT_ON_SHUTDOWN]))
     cg.add(var.set_time_sync(config[CONF_TIME_SYNC]))
     cg.add(var.set_verify_writes(config[CONF_VERIFY_WRITES]))
+    if CONF_MAX_MTU in config:
+        cg.add(var.set_max_mtu(config[CONF_MAX_MTU]))
+    cg.add(var.set_release_timeout(config[CONF_RELEASE_TIMEOUT]))
+    if CONF_RELEASE_ON_HA_OFFLINE in config:
+        cg.add(var.set_release_on_ha_offline(config[CONF_RELEASE_ON_HA_OFFLINE]))
     if CONF_TIME_ID in config:
         rtc = await cg.get_variable(config[CONF_TIME_ID])
         cg.add(var.set_time(rtc))

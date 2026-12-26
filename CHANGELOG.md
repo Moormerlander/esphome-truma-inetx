@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.7
+- **New switch "Bluetooth Link"** (`type: ble_link`, in the example YAML): off releases the
+  Bluetooth link for the Truma app – clean disconnect, the pairing is kept, no reconnect. On
+  takes it back. Comes back on by itself after `release_timeout` (default 30 min, `0s` =
+  never); always on after a restart. Status text "Released for the Truma app (… min left)".
+  Frost protection on the ESP pauses while released.
+- **Optional `release_on_ha_offline`** (e.g. `10min`, off by default): release the link while
+  Home Assistant is unreachable, take it back when it returns. Frost protection pauses
+  meanwhile; also set `api: reboot_timeout: 0s`.
+- **Test option `max_mtu`** (e.g. `23`): limits the packet size towards the panel. For the
+  iNet X Panel 2, which negotiates MTU 251 and stops answering at the first large frame
+  (subscribe) – suspected cause, to be confirmed.
+- `privacy: false` no longer calls the stack to switch privacy off (the stack refused it while
+  running: "set local privacy failed with status: 0xc" – harmless, but confusing).
+- No change for existing installations unless the new options are used.
+- The example YAMLs load the tag `v1.0.7`.
+
 ## 1.0.6
 - **Reconnect with `privacy: false`:** the ESP no longer hands the panel its identity key (IRK)
   when pairing without privacy (`ESP_BLE_SM_SET_INIT_KEY` = encryption key only; with

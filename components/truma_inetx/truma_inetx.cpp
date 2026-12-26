@@ -4,6 +4,9 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #include "esphome/components/esp32_ble/ble.h"
+#ifdef USE_API
+#include "esphome/components/api/api_server.h"
+#endif
 
 #include <esp_attr.h>
 #include <esp_bt.h>
@@ -286,6 +289,13 @@ void TrumaInetX::dump_config() {
   ESP_LOGCONFIG(TAG, "  LE privacy: %s", YESNO(this->privacy_));
   ESP_LOGCONFIG(TAG, "  Language: %s", this->german_ ? "de" : "en");
   ESP_LOGCONFIG(TAG, "  Supervision timeout: %u ms", static_cast<unsigned>(this->supervision_timeout_ms_));
+  if (this->max_mtu_ != 0)
+    ESP_LOGCONFIG(TAG, "  Max MTU: %u", this->max_mtu_);
+  ESP_LOGCONFIG(TAG, "  Release timeout: %u min%s", static_cast<unsigned>(this->release_timeout_ms_ / 60000),
+                this->release_timeout_ms_ == 0 ? " (never back by itself)" : "");
+  if (this->release_on_ha_offline_ms_ != 0)
+    ESP_LOGCONFIG(TAG, "  Release while Home Assistant offline: after %u s",
+                  static_cast<unsigned>(this->release_on_ha_offline_ms_ / 1000));
   ESP_LOGCONFIG(TAG, "  Bonded panels: %u (name '%s')", static_cast<unsigned>(this->bonds_.size()),
                 this->panel_name_.c_str());
   for (auto &b : this->bonds_) {
@@ -333,8 +343,17 @@ void TrumaInetX::ble_ready_() {
   uint8_t rsp_key = ESP_BLE_ENC_KEY_MASK | ESP_BLE_ID_KEY_MASK;
   esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &rsp_key, sizeof(rsp_key));
   // LE privacy: connect from a resolvable private address like a phone does.
-  // Off by default; see the 'privacy' option.
-  esp_ble_gap_config_local_privacy(this->privacy_);
+  // Off by default; see the 'privacy' option. Only switched on when wanted:
+  // switching it off while the stack runs is refused ("set local privacy
+  // failed with status: 0xc") and there is nothing to switch off anyway.
+  if (this->privacy_)
+    esp_ble_gap_config_local_privacy(true);
+  if (this->max_mtu_ != 0) {
+    // Ask for no more than this in the MTU exchange; on_gattc_event also caps
+    // what the panel answers.
+    esp_err_t e = esp_ble_gatt_set_local_mtu(this->max_mtu_);
+    ESP_LOGI(TAG, "MTU limited to %u (max_mtu)%s", this->max_mtu_, e == ESP_OK ? "" : ", set_local_mtu failed");
+  }
   ESP_LOGI(TAG, "LE privacy %s", this->privacy_ ? "on (private address)" : "off (public address)");
 
   // Maximum transmit power. The default is +9 dBm; small boards such as the
@@ -469,6 +488,16 @@ void TrumaInetX::loop() {
     }
   }
 
+  if (this->released_ && !this->released_by_ha_ && this->released_until_ != 0 &&
+      static_cast<int32_t>(now - this->released_until_) >= 0) {
+    ESP_LOGI(TAG, "Release time is over: taking the Bluetooth link back (release_timeout)");
+    this->set_released(false);
+  }
+  if (this->release_on_ha_offline_ms_ != 0 && now - this->last_ha_check_ >= 1000) {
+    this->last_ha_check_ = now;
+    this->check_ha_offline_(now);
+  }
+
   // Link supervision: nothing below the session layer has a deadline of its
   // own, and a link that is up but carries nothing must not sit there.
   switch (this->link_) {
@@ -506,7 +535,7 @@ void TrumaInetX::loop() {
 // Advertisements
 
 bool TrumaInetX::accept_advertisement(const espbt::ESPBTDevice &device) {
-  if (!this->ble_ready_done_ || this->link_ != Link::WAIT_ADV)
+  if (!this->ble_ready_done_ || this->link_ != Link::WAIT_ADV || this->released_)
     return false;
   const uint32_t now = millis();
   uint8_t addr[6];
@@ -686,8 +715,14 @@ void TrumaInetX::on_gattc_event(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_
     }
     case ESP_GATTC_CFG_MTU_EVT:
       if (param->cfg_mtu.status == ESP_GATT_OK) {
-        ESP_LOGD(TAG, "MTU %u", param->cfg_mtu.mtu);
-        this->transport_.set_mtu(param->cfg_mtu.mtu);
+        uint16_t mtu = param->cfg_mtu.mtu;
+        if (this->max_mtu_ != 0 && mtu > this->max_mtu_) {
+          ESP_LOGD(TAG, "MTU %u, using %u (max_mtu)", mtu, this->max_mtu_);
+          mtu = this->max_mtu_;
+        } else {
+          ESP_LOGD(TAG, "MTU %u", mtu);
+        }
+        this->transport_.set_mtu(mtu);
       }
       break;
     case ESP_GATTC_SEARCH_CMPL_EVT:
@@ -934,6 +969,8 @@ void TrumaInetX::link_down_(const char *reason) {
     // Inside the pairing window: the panel's add-device mode does not last
     // long, so retry quickly (refused addresses are skipped anyway).
     delay = 1000;
+  } else if (this->released_) {
+    delay = 0;
   } else if (was_running) {
     ESP_LOGW(TAG, "Connection to the panel lost (%s), reconnecting", reason);
     this->failures_ = 0;
@@ -973,6 +1010,9 @@ void TrumaInetX::start_pairing() {
     this->drop_link_("re-pairing requested");
   if (this->ble_ready_done_)
     this->remove_bonds_();
+  this->released_ = false;
+  this->released_by_ha_ = false;
+  this->released_until_ = 0;
   this->pairing_ = true;
   this->candidates_.clear();
   this->fail_at_.clear();
@@ -999,7 +1039,70 @@ void TrumaInetX::unpair() {
   this->notify_status_();
 }
 
+void TrumaInetX::set_released(bool released, bool by_ha) {
+  const uint32_t now = millis();
+  if (released) {
+    if (this->released_ && !(this->released_by_ha_ && !by_ha)) {
+      // already released (a manual release while released for HA turns it manual)
+      if (!by_ha && this->release_timeout_ms_ != 0)
+        this->released_until_ = now + this->release_timeout_ms_;
+      this->notify_status_();
+      return;
+    }
+    this->released_ = true;
+    this->released_by_ha_ = by_ha;
+    this->released_until_ = (!by_ha && this->release_timeout_ms_ != 0) ? now + this->release_timeout_ms_ : 0;
+    this->pairing_ = false;
+    if (by_ha) {
+      ESP_LOGW(TAG, "Home Assistant unreachable for %us: releasing the Bluetooth link (bond kept). Frost "
+                    "protection on the ESP is paused until it returns.",
+               static_cast<unsigned>(this->release_on_ha_offline_ms_ / 1000));
+    } else if (this->released_until_ != 0) {
+      ESP_LOGI(TAG, "Releasing the Bluetooth link for %u min (bond kept): the Truma app can connect now",
+               static_cast<unsigned>((this->release_timeout_ms_ + 59999) / 60000));
+    } else {
+      ESP_LOGI(TAG, "Releasing the Bluetooth link (bond kept): the Truma app can connect now");
+    }
+    if (this->link_ != Link::WAIT_ADV && this->link_ != Link::NO_BLE) {
+      // Clean disconnect (HCI 0x13): the panel ends the link itself, unlike after
+      // a power cut, so it lets the ESP back in later.
+      this->client_->disconnect();
+      this->link_down_("released");
+    }
+  } else {
+    if (!this->released_)
+      return;
+    this->released_ = false;
+    this->released_by_ha_ = false;
+    this->released_until_ = 0;
+    this->next_connect_ok_ = now;
+    this->failures_ = 0;
+    ESP_LOGI(TAG, "Taking the Bluetooth link back: connecting to the panel");
+  }
+  this->notify_status_();
+}
+
+void TrumaInetX::check_ha_offline_(uint32_t now) {
+#ifdef USE_API
+  const bool ha_ok = api::global_api_server != nullptr && api::global_api_server->is_connected();
+  if (ha_ok) {
+    this->ha_offline_since_ = 0;
+    if (this->released_ && this->released_by_ha_) {
+      ESP_LOGI(TAG, "Home Assistant is back");
+      this->set_released(false);
+    }
+    return;
+  }
+  if (this->ha_offline_since_ == 0)
+    this->ha_offline_since_ = now == 0 ? 1 : now;
+  if (!this->released_ && now - this->ha_offline_since_ >= this->release_on_ha_offline_ms_)
+    this->set_released(true, true);
+#endif
+}
+
 void TrumaInetX::reconnect() {
+  if (this->released_)
+    this->set_released(false);
   this->next_connect_ok_ = millis();
   this->failures_ = 0;
   if (this->link_ == Link::SESSION) {
@@ -1331,6 +1434,18 @@ void TrumaInetX::update_status_() {
                    static_cast<unsigned>((this->pairing_until_ - now) / 1000));
           s = buf;
           countdown = true;
+        } else if (this->released_) {
+          if (this->released_by_ha_) {
+            s = tr("Released (Home Assistant offline)", "Freigegeben (Home Assistant offline)");
+          } else if (this->released_until_ != 0) {
+            char buf[96];
+            snprintf(buf, sizeof(buf),
+                     tr("Released for the Truma app (%u min left)", "Freigegeben fuer die Truma-App (noch %u min)"),
+                     static_cast<unsigned>((this->released_until_ - now + 59999) / 60000));
+            s = buf;
+          } else {
+            s = tr("Released for the Truma app", "Freigegeben fuer die Truma-App");
+          }
         } else if (this->bonds_.empty()) {
           s = tr("Not paired", "Nicht gekoppelt");
         } else if (this->auth_failures_ >= 3) {

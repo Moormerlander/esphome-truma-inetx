@@ -13,6 +13,7 @@
 #endif
 
 #include <esp_gap_ble_api.h>
+#include <esp_gatt_common_api.h>
 #include <esp_gattc_api.h>
 
 #include <map>
@@ -71,6 +72,7 @@ enum StatusType : uint8_t {
   STATUS_VERSION = 6,
   STATUS_LAST_DISCONNECT = 7,
   STATUS_LINK_PARAMS = 8,
+  STATUS_BLE_LINK = 9,  // switch: Bluetooth link on (off = released for the Truma app)
 };
 
 // The ESPHome BLE client, kept thin: it only decides which advertisement to
@@ -115,6 +117,15 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   void set_time_sync(bool b) { this->time_sync_ = b; }
   // Restart the session when the panel acknowledges a write and never applies it.
   void set_verify_writes(bool b) { this->session_.verify_writes = b; }
+  // Largest ATT MTU used towards the panel (0 = whatever is negotiated). Smaller
+  // values send the frames in smaller pieces (test option for the Panel 2).
+  void set_max_mtu(uint16_t mtu) { this->max_mtu_ = mtu; }
+  // Releasing the link (switch "Bluetooth link" off): back on by itself after
+  // this time (0 = never).
+  void set_release_timeout(uint32_t ms) { this->release_timeout_ms_ = ms; }
+  // Release the link while Home Assistant has been unreachable this long
+  // (0 = off), take it back when Home Assistant returns.
+  void set_release_on_ha_offline(uint32_t ms) { this->release_on_ha_offline_ms_ = ms; }
   // Write the Home Assistant time into the panel clock and check the result.
   void sync_panel_time();
   bool german() const { return this->german_; }
@@ -137,6 +148,11 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
 
   void unpair();
   void reconnect();
+  // Release the BLE link (clean disconnect, bond kept, no reconnect) so the
+  // Truma app can connect, or take it back. by_ha: released because Home
+  // Assistant is offline (no timeout; taken back when it returns).
+  void set_released(bool released, bool by_ha = false);
+  bool is_released() const { return this->released_; }
   void dump_bus();
   // Warn if the YAML expects the heater at 0x0201 but it sits elsewhere.
   void check_heater_address_();
@@ -304,6 +320,16 @@ class TrumaInetX : public Component, public truma_inetx_proto::TransportIO {
   uint8_t auth_failures_{0};
   uint32_t last_unpaired_log_{0};
   bool session_was_running_{false};
+
+  uint16_t max_mtu_{0};
+  bool released_{false};
+  bool released_by_ha_{false};
+  uint32_t released_until_{0};  // 0 = no timeout
+  uint32_t release_timeout_ms_{1800000};
+  uint32_t release_on_ha_offline_ms_{0};
+  uint32_t ha_offline_since_{0};  // 0 = Home Assistant connected
+  uint32_t last_ha_check_{0};
+  void check_ha_offline_(uint32_t now);
 
   bool encrypted_{false};
   bool services_ready_{false};

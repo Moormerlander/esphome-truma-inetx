@@ -101,3 +101,4 @@ substitutions:
   heap_max_block: "Größter Speicherblock"
   reset_reason: "Grund letzter Neustart"
   uptime: "Laufzeit"
+  ble_link: "Bluetooth-Verbindung"

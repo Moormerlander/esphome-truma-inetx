@@ -269,12 +269,28 @@ class TrumaSwitch : public switch_::Switch, public TrumaListener {
   void on_value(uint16_t src, const truma_inetx_proto::CborValue &v) override {
     // Anything but the off value counts as on: WaterHeating.Active is 2 when
     // the water is up to temperature ("on and ready").
-    if (v.is_number())
+    if (this->status_type_ == STATUS_NONE && v.is_number())
       this->publish_state(v.as_int() != this->off_);
+  }
+  void on_status() override {
+    if (this->status_type_ == STATUS_BLE_LINK && this->state != !this->parent_->is_released())
+      this->publish_state(!this->parent_->is_released());
+  }
+  void refresh() override {
+    if (this->status_type_ == STATUS_BLE_LINK)
+      this->publish_state(!this->parent_->is_released());
+    else
+      TrumaListener::refresh();
   }
 
  protected:
   void write_state(bool state) override {
+    if (this->status_type_ == STATUS_BLE_LINK) {
+      // off = release the link for the Truma app, on = take it back
+      this->parent_->set_released(!state);
+      this->publish_state(!this->parent_->is_released());
+      return;
+    }
     this->parent_->write_param(this->topic_, this->param_, state ? this->on_ : this->off_, this->address_);
   }
   int32_t on_{1};

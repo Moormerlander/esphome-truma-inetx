@@ -12,7 +12,7 @@
 # alle Entitätsnamen, die Gerätenamen und die Statustexte um.
 
 packages:
-  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.6
+  language: github://Moormerlander/esphome-truma-inetx/lang/de.yaml@v1.0.7
   # Without GitHub access / ohne GitHub: put lang/de.yaml next to this file and use
   #   language: !include lang/de.yaml
 
@@ -81,7 +81,7 @@ captive_portal:
 
 # --- Truma iNet X ---------------------------------------------------------
 external_components:
-  - source: github://Moormerlander/esphome-truma-inetx@v1.0.6
+  - source: github://Moormerlander/esphome-truma-inetx@v1.0.7
     components: [truma_inetx]
   # Local instead of GitHub: put the "components" folder next to this file and use
   #   - source: { type: local, path: components }
@@ -111,6 +111,18 @@ truma_inetx:
   # startup_delay: 90s
   # Test option, so far not needed / Testschalter, bisher nicht nötig:
   # disconnect_on_shutdown: true
+  # Switch "Bluetooth link" off releases the link for the Truma app; back on by
+  # itself after this time (0s = never). / Schalter "Bluetooth-Verbindung" aus gibt
+  # die Verbindung für die Truma-App frei; nach dieser Zeit automatisch wieder an.
+  # release_timeout: 30min
+  # Release the link while Home Assistant is unreachable (frost protection on the
+  # ESP pauses meanwhile!). Also set api: reboot_timeout: 0s.
+  # Verbindung freigeben, solange Home Assistant nicht erreichbar ist (Frostschutz
+  # auf dem ESP pausiert dann!). Dazu api: reboot_timeout: 0s setzen.
+  # release_on_ha_offline: 10min
+  # iNet X Panel 2 with connection problems: send smaller packets (test option).
+  # iNet X Panel 2 mit Verbindungsproblemen: kleinere Pakete senden (Testoption).
+  # max_mtu: 23
 
 binary_sensor:
   # --- Power distribution unit (EBL, 0x0405) ---
@@ -836,6 +848,15 @@ select:
   #     2: "1800 W"
 
 switch:
+  # Off = release the Bluetooth link so the Truma app can connect (pairing is kept);
+  # comes back on by itself after release_timeout (default 30 min).
+  # Aus = Bluetooth-Verbindung für die Truma-App freigeben (Kopplung bleibt);
+  # nach release_timeout (Standard 30 min) automatisch wieder an.
+  - platform: truma_inetx
+    type: ble_link
+    name: "${ble_link}"
+    icon: mdi:bluetooth-connect
+    entity_category: config
   # Panel timers: arm/disarm the timers set up on the panel (slots 1-6).
   # The schedule itself can only be changed on the panel. Disabled by default:
   # enable the slots you use in Home Assistant.

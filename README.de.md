@@ -8,7 +8,7 @@ spricht nur noch per ESPHome-API über WLAN mit dem ESP.
 
 Damit entfallen die HA-Integration `truma_inetx` und der Bluetooth-Proxy.
 
-> **Status: 1.0.6 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
+> **Status: 1.0.7 (Dezember 2026) – erste stabile Version.** Siehe [Bekannte Einschränkungen](#bekannte-einschränkungen).
 > Getestet an einem iNet X Pro Panel (Software 3.4.27) mit Combi 6 und Schaudt EBL, von Testern
 > auch mit Panel-Software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2. Gen. und Nordelettronica NE315 Gen2. Mit einem
@@ -336,6 +336,30 @@ die Luftumwälzung einschalten; beim Verlassen erst die Luftumwälzung ausschalt
 Modus setzen. Wird in *Nur Lüften* eine Lüfterstufe gewählt, während die Luftumwälzung aus ist,
 schaltet der ESP sie vorher ein.
 
+### Bluetooth-Verbindung freigeben (Truma-App)
+
+Seit 1.0.7 gibt der Schalter **„Bluetooth-Verbindung“** (`type: ble_link`) die Verbindung für
+die Truma-App frei, ohne die Kopplung zu löschen:
+
+- **Aus:** Der ESP meldet sich sauber vom Panel ab und verbindet sich nicht neu. Die Kopplung
+  bleibt erhalten. Der Verbindungsstatus zeigt „Freigegeben für die Truma-App (noch … min)“.
+- **An:** Der ESP verbindet sich wieder wie gewohnt.
+- Nach `release_timeout` (Standard 30 min, `0s` = nie) schaltet er sich **von selbst wieder ein**,
+  damit ein vergessener Schalter den ESP nicht dauerhaft trennt. Nach einem Neustart ist er immer an.
+- Solange freigegeben, behalten alle Panel-Entitäten ihren letzten Wert, Befehle sind nicht
+  möglich. **Der Frostschutz auf dem ESP pausiert.**
+
+Eine saubere Abmeldung ist etwas anderes als ein plötzlicher Abbruch (Stromausfall, Funkabriss),
+der bei manchen Panels eine tote Verbindung hinterlässt: Das Panel beendet die Verbindung selbst
+und lässt den ESP später wieder herein.
+
+**Optional: Freigabe, solange Home Assistant offline ist** (`release_on_ha_offline: 10min`,
+standardmäßig aus). Ist Home Assistant so lange nicht erreichbar, gibt der ESP die Verbindung
+frei und holt sie sich zurück, sobald Home Assistant wieder da ist. Achtung: **Der Frostschutz
+auf dem ESP braucht die Verbindung und pausiert in dieser Zeit** – also genau dann, wenn Home
+Assistant ausfällt. Außerdem `api: reboot_timeout: 0s` setzen, sonst startet ESPHome den ESP
+nach 15 Minuten ohne Home Assistant neu (und er verbindet sich wieder).
+
 ### Befehle und Bestätigung
 
 Seit 1.0.5 wird jeder Befehl geprüft: Das Gerät muss den neuen Wert innerhalb von 15 s melden.
@@ -495,6 +519,9 @@ Espressif) statt 5.5 gebaut. Was das für diese Komponente bedeutet:
   Langzeitergebnisse werden noch gesammelt.
 - **Ein einzelner Absturzbericht** (`Abort`) von einem Tester, Ursache wird noch untersucht.
 - **Nur der klassische ESP32** wird unterstützt (nicht C3/S3/C6).
+- **iNet X Panel 2** (Hardware 1.4, Software 3.6.18.1): Erste Meldungen zeigen
+  Verbindungsprobleme (das Panel antwortet beim Sitzungsaufbau nicht mehr). Wird untersucht;
+  die Testoption `max_mtu: 23` (seit 1.0.7) sendet kleinere Pakete.
 - Inoffiziell: Truma unterstützt das nicht. Nutzung auf eigene Gefahr.
 
 ---

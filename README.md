@@ -8,7 +8,7 @@ the ESP via the ESPHome API over WiFi.
 
 No Home Assistant integration (`truma_inetx`) and no Bluetooth proxy needed.
 
-> **Status: 1.0.6 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
+> **Status: 1.0.7 (December 2026) – first stable release.** See [Known limitations](#known-limitations).
 > Tested with an iNet X Pro panel (software 3.4.27), a Combi 6 heater and a Schaudt EBL; by testers
 > also with panel software 3.5.38, Combi D 4 GEN2, Combi 4 D E, Aventa compact, Aventa Compact Plus
 > 2nd gen and a Nordelettronica NE315 Gen2.
@@ -326,6 +326,29 @@ WomoNET/ha-truma-inetx): switching to *Fan only* sets the mode first and then sw
 circulation on; leaving it switches air circulation off first and then sets the new mode. A
 fan level set in *Fan only* while air circulation is off switches it on first.
 
+### Releasing the Bluetooth link (Truma app)
+
+Since 1.0.7 the switch **"Bluetooth Link"** (`type: ble_link`) lets the Truma app connect
+without removing the pairing:
+
+- **Off:** the ESP disconnects cleanly from the panel and does not reconnect. The pairing is
+  kept. The connection status shows "Released for the Truma app (… min left)".
+- **On:** the ESP connects again as usual.
+- It comes back **on by itself** after `release_timeout` (default 30 min, `0s` = never), so a
+  forgotten switch does not leave the ESP disconnected for good. After a restart it is always on.
+- While released, all panel entities keep their last value and commands are not possible.
+  **Frost protection on the ESP is paused.**
+
+A clean disconnect is not the same as an abrupt drop (power cut, radio timeout), which can leave
+a dead link on some panels: the panel ends the link itself and lets the ESP back in.
+
+**Optional: release while Home Assistant is offline** (`release_on_ha_offline: 10min`, off by
+default). If Home Assistant has been unreachable that long, the ESP releases the link, and takes
+it back as soon as Home Assistant returns. Mind: **frost protection on the ESP needs the link and
+pauses meanwhile** – exactly when Home Assistant is down. Also set `api: reboot_timeout: 0s`,
+otherwise ESPHome restarts the ESP after 15 minutes without Home Assistant (and it connects
+again).
+
 ### Commands and confirmation
 
 Since 1.0.5 every command is checked: the device must report the new value within 15 s. If the
@@ -481,6 +504,9 @@ Since **ESPHome 2026.12**, ESP32 builds use **ESP-IDF 6.1** (Espressif's framewo
   fixed – after pairing again. Long-term results are still being collected.
 - **Single crash report** (`Abort`) from one tester, cause still under investigation.
 - **Only the classic ESP32** is supported (not C3/S3/C6).
+- **iNet X Panel 2** (hardware 1.4, software 3.6.18.1): first reports show connection problems
+  (the panel stops answering while the session is set up). Under investigation; test option
+  `max_mtu: 23` (since 1.0.7) sends smaller packets.
 - Unofficial: Truma does not support this. Use at your own risk.
 
 ---
